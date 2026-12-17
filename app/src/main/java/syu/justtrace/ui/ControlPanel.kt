@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -48,6 +49,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import syu.justtrace.R
 import kotlin.math.abs
+import kotlin.math.log
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 private val PanelColor = Color(0xFF08364c).copy(alpha = 0.5f)
@@ -122,38 +125,45 @@ private fun ButtonRow(model: TraceViewModel, onOpenImage: () -> Unit) {
             description = stringResource(R.string.select_image),
             onClick = onOpenImage
         )
-        if (model.hasImage) PanelButton(Panel.OPACITY, OpacityIcon, R.string.opacity)
+        PanelButton(Panel.OPACITY, OpacityIcon, R.string.opacity)
         PanelButton(Panel.ZOOM, ZoomInIcon, R.string.zoom)
-        if (model.hasImage) {
-            PanelButton(Panel.TURN, TransformIcon, R.string.flip_and_rotate)
-            PanelButton(Panel.OUTLINE, OutlineIcon, R.string.outline)
-            ToggleControl(
-                icon = if (model.locked) LockedIcon else UnlockedIcon,
-                description = stringResource(R.string.lock_picture),
-                on = model.locked,
-                onToggle = { model.locked = it }
-            )
-        }
+        PanelButton(Panel.TURN, TransformIcon, R.string.flip_and_rotate)
+        PanelButton(Panel.OUTLINE, OutlineIcon, R.string.outline)
+        ToggleControl(
+            icon = if (model.locked) LockedIcon else UnlockedIcon,
+            description = stringResource(R.string.lock_picture),
+            on = model.locked,
+            onToggle = { model.locked = it }
+        )
     }
 }
 
 @Composable
 private fun ColumnScope.OpacitySection(model: TraceViewModel, visible: Boolean) {
     Section(visible, stringResource(R.string.opacity_value, (model.opacity * 100).toInt())) {
-        Slider(value = model.opacity, onValueChange = { model.opacity = it })
+        Slider(
+            value = model.opacity,
+            onValueChange = { model.opacity = it },
+            modifier = Modifier.systemGestureExclusion()
+        )
     }
 }
 
 /** The zoom slider, with the flashlight and focus lock if the camera has them. */
 @Composable
 private fun ColumnScope.ZoomSection(model: TraceViewModel, visible: Boolean) {
-    Section(visible, stringResource(R.string.zoom_value, model.zoomRatio)) {
+    val range = model.zoomRange
+    val label = if (model.focusLocked) R.string.zoom_value_focus_locked else R.string.zoom_value
+    Section(visible, stringResource(label, model.zoomRatio)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Slider(
-                value = model.zoomRatio,
-                onValueChange = { model.zoomRatio = it },
-                valueRange = model.zoomRange,
-                modifier = Modifier.weight(1f)
+                value = sliderForZoom(model.zoomRatio, range),
+                onValueChange = { model.zoomRatio = zoomForSlider(it, range) },
+                valueRange = zoomSliderPositions(range),
+                // Dragging from the left end must not count as the "back" gesture
+                modifier = Modifier
+                    .weight(1f)
+                    .systemGestureExclusion()
             )
             if (model.camera.hasFlashlight) {
                 ToggleControl(
@@ -350,6 +360,35 @@ private fun Modifier.onVerticalSwipe(onSwipe: (up: Boolean) -> Unit) = pointerIn
         dragged += amount
         if (abs(before) < distance && abs(dragged) >= distance) onSwipe(dragged < 0)
     }
+}
+
+// The zoom slider has 1x in the middle, at position 0. A phone on a stand is close to the paper, so
+// the whole left half is for zooming out with the wide lens, down to the camera's least zoom at -1.
+// The right half goes up to the most zoom at 1, with more room for the low values. Cameras that
+// can't zoom out only have the right half.
+private const val ZOOM_IN_CURVE = 1.5f
+
+// This close to the middle the slider stops at exactly 1x
+private const val ONE_X_SNAP = 0.03f
+
+internal fun zoomSliderPositions(range: ClosedFloatingPointRange<Float>): ClosedFloatingPointRange<Float> =
+    (if (range.start < 1f) -1f else 0f)..1f
+
+internal fun sliderForZoom(zoom: Float, range: ClosedFloatingPointRange<Float>): Float =
+    if (zoom < 1f) {
+        -log(zoom, range.start)
+    } else {
+        log(zoom, range.endInclusive).pow(1 / ZOOM_IN_CURVE)
+    }
+
+/** The zoom at a slider position, in steps of 0.01, as its label shows it. */
+internal fun zoomForSlider(position: Float, range: ClosedFloatingPointRange<Float>): Float {
+    val zoom = when {
+        abs(position) < ONE_X_SNAP -> 1f
+        position < 0 -> range.start.pow(-position)
+        else -> range.endInclusive.pow(position.pow(ZOOM_IN_CURVE))
+    }
+    return ((zoom * 100).roundToInt() / 100f).coerceIn(range)
 }
 
 // Outline slider: its leftmost stretch (below the lowest level) means outline off

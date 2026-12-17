@@ -3,6 +3,7 @@ package syu.justtrace.ui
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import syu.justtrace.R
@@ -42,6 +47,14 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
         }
     }
 
+    val accent = MaterialTheme.colorScheme.primary
+    LaunchedEffect(model) {
+        if (model.shownImage == null) model.openHint(drawStartHint(context, accent))
+    }
+    // The message about the camera takes the place of the instructions
+    val hintHidden = model.showsHint && !model.cameraWorks
+    val hintText = if (model.showsHint && !hintHidden) startHintText() else null
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -59,30 +72,35 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
         )
 
         OverlayCanvas(
-            bitmap = model.shownImage,
+            bitmap = model.shownImage.takeUnless { hintHidden },
+            fit = model.fit,
             opacity = { model.opacity },
             placement = { model.placement },
             locked = model.locked,
             onPlacementChange = { change -> model.placement = change(model.placement) },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics { if (hintText != null) contentDescription = hintText }
         )
 
         Column(modifier = Modifier.fillMaxSize()) {
             Box(
-                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-            ) {
-                val cardModifier = Modifier
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
                     )
                     .padding(horizontal = 24.dp, vertical = 8.dp)
-                if (!model.cameraWorks) {
-                    CameraProblem(cardModifier)
-                } else if (!model.hasImage) {
-                    StartHint(cardModifier)
+            ) {
+                if (!model.cameraWorks) CameraProblem(Modifier.align(Alignment.Center))
+                if (model.showsHint) {
+                    // Dark behind it, or it can't be read over white paper
+                    PrivacyPolicyLink(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .background(TextBackdrop, CircleShape)
+                    )
                 }
             }
             ControlPanel(model = model, onOpenImage = { imagePicker.launch("image/*") })

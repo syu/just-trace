@@ -34,6 +34,7 @@ class OverlayGestureTest {
         compose.setContent {
             OverlayCanvas(
                 bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888),
+                fit = 0.6f,
                 opacity = { 1f },
                 placement = { placement },
                 locked = locked,

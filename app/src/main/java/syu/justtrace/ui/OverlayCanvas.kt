@@ -19,13 +19,15 @@ import androidx.compose.ui.unit.toSize
  * Draws the overlay image over the camera preview.
  *
  * Rotation and flips are applied while drawing, around the image centre, so changing them
- * never touches the bitmap itself (no outline recomputation). [opacity] and [placement] are only
+ * never touches the bitmap itself (no outline recomputation). At its normal size the image fills
+ * the [fit] part of the screen's width or height. [opacity] and [placement] are only
  * read while drawing, so dragging redraws the canvas and nothing else. While [locked], touches
  * don't change anything.
  */
 @Composable
 fun OverlayCanvas(
     bitmap: Bitmap?,
+    fit: Float,
     opacity: () -> Float,
     placement: () -> Placement,
     locked: Boolean,
@@ -64,11 +66,11 @@ fun OverlayCanvas(
 
             if (imageAspectRatio > canvasAspectRatio) {
                 // Image is wider than canvas
-                boxWidth = size.width * 0.6f // Scale to 60% of screen width
+                boxWidth = size.width * fit
                 boxHeight = boxWidth / imageAspectRatio
             } else {
                 // Image is taller than canvas
-                boxHeight = size.height * 0.6f // Scale to 60% of screen height
+                boxHeight = size.height * fit
                 boxWidth = boxHeight * imageAspectRatio
             }
 

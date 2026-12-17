@@ -29,8 +29,8 @@ class TraceViewModel : ViewModel() {
 
     private var picture: Picture? by mutableStateOf(null)
 
-    /** Whether a picture has been opened. */
-    val hasImage get() = picture != null
+    /** Whether the instructions are shown, or nothing yet, instead of the user's own picture. */
+    val showsHint get() = picture?.isHint ?: true
 
     /** The picture to draw: the outline once it is ready, otherwise the original. */
     val shownImage: Bitmap?
@@ -40,7 +40,10 @@ class TraceViewModel : ViewModel() {
     var openFailed by mutableStateOf(false)
         private set
 
-    var opacity by mutableStateOf(0.5f)
+    /** How much of the screen the picture fills at its normal size. */
+    val fit get() = picture?.fit ?: PICTURE_FIT
+
+    var opacity by mutableStateOf(HINT_OPACITY)
     var placement by mutableStateOf(Placement())
 
     /** While true, touching the picture doesn't move, resize or turn it. */
@@ -74,6 +77,11 @@ class TraceViewModel : ViewModel() {
         viewModelScope.launch { keepOutlineDrawn() }
     }
 
+    /** Opens the instructions, drawn as a picture, unless there is a picture already. */
+    fun openHint(hint: Bitmap) {
+        if (picture == null) picture = Picture(hint, fit = HINT_FIT, isHint = true)
+    }
+
     /** Opens a picture in the background. Opening another one cancels it. */
     fun open(resolver: ContentResolver, uri: Uri) {
         loading?.cancel()
@@ -83,6 +91,8 @@ class TraceViewModel : ViewModel() {
                 openFailed = true
                 return@launch
             }
+            // The instructions were less see-through, to be easy to read
+            if (showsHint) opacity = PICTURE_OPACITY
             picture = Picture(loaded)
             outlineLevel = null
             placement = Placement()
@@ -133,10 +143,19 @@ class TraceViewModel : ViewModel() {
 }
 
 /** An opened picture with what is worked out from it: its edges, and the outline last drawn. */
-private class Picture(val original: Bitmap) {
+private class Picture(
+    val original: Bitmap,
+    val fit: Float = PICTURE_FIT,
+    val isHint: Boolean = false
+) {
     var edges: EdgeMap? = null
     var outline: Bitmap? by mutableStateOf(null)
 }
+
+private const val PICTURE_OPACITY = 0.5f
+private const val PICTURE_FIT = 0.6f
+private const val HINT_OPACITY = 0.85f
+private const val HINT_FIT = 0.85f
 
 // The slider always goes to at least 4x; beyond the camera's own zoom the preview is
 // enlarged. Very long camera ranges are capped so the slider stays usable.

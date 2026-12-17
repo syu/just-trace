@@ -20,7 +20,7 @@
     <string name="hint_step_stand">1. Put your phone on a stand</string>
     <string name="hint_step_open">2. Tap the folder to open a picture</string>
     <string name="hint_step_draw">3. Draw while watching the screen</string>
-    <string name="hint_drawing">A phone on a stand above a sheet of paper</string>
+    <string name="hint_try">This page is a picture too. Try to drag it, pinch it or turn it.</string>
 
     <!-- Bottom panel: buttons -->
     <string name="select_image">Select Image</string>
@@ -48,7 +48,8 @@
 
     <!-- Bottom panel: current values -->
     <string name="opacity_value">Opacity: %1$d%%</string>
-    <string name="zoom_value">Zoom: %1$.1fx</string>
+    <string name="zoom_value">Zoom: %1$.2fx</string>
+    <string name="zoom_value_focus_locked">Zoom: %1$.2fx, focus locked</string>
     <string name="outline_value">Outline Level: %1$d</string>
     <string name="outline_value_off">Outline: Off</string>
     <string name="rotation_value">Rotation: %1$d°</string>

@@ -1,16 +1,12 @@
 package syu.justtrace.ui
 
-import androidx.compose.foundation.Canvas
+import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,20 +19,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import syu.justtrace.R
+
+/** Behind white text, so it can be read over any camera view. */
+internal val TextBackdrop = Color.Black.copy(alpha = 0.6f)
 
 /** Shown instead of the camera view when there is no camera or it can't be opened. */
 @Composable
@@ -45,111 +58,85 @@ fun CameraProblem(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .widthIn(max = 340.dp)
-            .hintCard()
+            .background(TextBackdrop, RoundedCornerShape(20.dp))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 18.dp)
     ) {
-        HintTitle(stringResource(R.string.camera_failed_title))
+        Text(
+            text = stringResource(R.string.camera_failed_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            textAlign = TextAlign.Center
+        )
         Spacer(modifier = Modifier.height(6.dp))
-        HintSubtitle(stringResource(R.string.camera_failed_text))
+        Text(
+            text = stringResource(R.string.camera_failed_text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White.copy(alpha = 0.75f),
+            textAlign = TextAlign.Center
+        )
     }
 }
+
+private val hintSteps = listOf(R.string.hint_step_stand, R.string.hint_step_open, R.string.hint_step_draw)
+
+/** The words on the picture that [drawStartHint] draws, for screen readers. */
+@Composable
+fun startHintText(): String =
+    (listOf(R.string.hint_title, R.string.hint_text) + hintSteps + R.string.hint_try)
+        .map { stringResource(it) }
+        .joinToString("\n")
 
 /**
- * Shown over the camera before an image is opened: three short steps and a drawing of a
- * phone on a stand, its camera looking down at a sheet of paper. The drawing goes next to the
- * text where there is more width than height. Scrolls if it still doesn't fit.
+ * Draws the instructions for the first start as a picture: what the app does, three short steps
+ * and a drawing. It is opened like any other picture, so every control can be tried on it.
  */
-@Composable
-fun StartHint(modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
-        val wide = maxWidth > maxHeight
-        val card = Modifier
-            .widthIn(max = if (wide) 620.dp else 340.dp)
-            .hintCard()
-        if (wide) {
-            Row(modifier = card, verticalAlignment = Alignment.CenterVertically) {
-                HintText(Modifier.weight(1.6f))
-                Spacer(modifier = Modifier.width(20.dp))
-                HintDrawing(Modifier.weight(1f))
-            }
-        } else {
-            Column(modifier = card) {
-                HintText()
-                Spacer(modifier = Modifier.height(14.dp))
-                HintDrawing(Modifier.fillMaxWidth())
-            }
-        }
-    }
-}
+suspend fun drawStartHint(context: Context, accent: Color): Bitmap = withContext(Dispatchers.Default) {
+    // The page is laid out in dp and drawn at three pixels per dp on every phone
+    val density = Density(3f, fontScale = context.resources.configuration.fontScale)
+    val width = with(density) { 330.dp.toPx() }
+    val margin = with(density) { 22.dp.toPx() }
+    val measurer = TextMeasurer(createFontFamilyResolver(context), density, LayoutDirection.Ltr)
 
-@Composable
-private fun HintText(modifier: Modifier = Modifier) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        HintTitle(stringResource(R.string.hint_title))
-        Spacer(modifier = Modifier.height(6.dp))
-        HintSubtitle(stringResource(R.string.hint_text))
-        Spacer(modifier = Modifier.height(12.dp))
-        listOf(
-            R.string.hint_step_stand,
-            R.string.hint_step_open,
-            R.string.hint_step_draw
-        ).forEach { step ->
-            Text(
-                text = stringResource(step),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 2.dp)
-            )
-        }
-        PrivacyPolicyLink()
-    }
-}
-
-@Composable
-private fun HintTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        color = Color.White,
-        textAlign = TextAlign.Center
+    fun text(id: Int, style: TextStyle): TextLayoutResult = measurer.measure(
+        text = context.getString(id),
+        style = style,
+        constraints = Constraints.fixedWidth((width - 2 * margin).toInt())
     )
-}
 
-@Composable
-private fun HintSubtitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.75f),
-        textAlign = TextAlign.Center
-    )
-}
+    val centred = TextStyle(color = Color.White, fontSize = 17.sp, textAlign = TextAlign.Center)
+    val title = text(R.string.hint_title, centred.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold))
+    val intro = text(R.string.hint_text, centred.copy(color = Color(0xFFC9D3D9)))
+    val steps = hintSteps.map { text(it, TextStyle(color = Color.White, fontSize = 17.sp)) }
+    val tryIt = text(R.string.hint_try, centred.copy(color = Color(0xFF8CCBEA)))
 
-/** Dark, rounded and see-through; scrolls when the text doesn't fit. */
-@Composable
-private fun Modifier.hintCard() = this
-    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-    .verticalScroll(rememberScrollState())
-    .padding(horizontal = 20.dp, vertical = 18.dp)
+    val gap = margin * 0.6f
+    // Every text with the space below it, from top to bottom. The drawing is last: when the phone
+    // lies on its side, the buttons cover the lower end.
+    val texts = listOf(title to gap, intro to gap) +
+        steps.map { it to if (it === steps.last()) gap else 0f } +
+        (tryIt to gap)
+    val step = width * 0.72f / 200f
+    val height = 2 * margin + texts.sumOf { (text, below) -> text.size.height + below.toDouble() }.toFloat() +
+        170f * step
 
-@Composable
-private fun HintDrawing(modifier: Modifier = Modifier) {
-    val accent = MaterialTheme.colorScheme.primary
-    val description = stringResource(R.string.hint_drawing)
-    Canvas(
-        modifier = modifier
-            .aspectRatio(200f / 170f)
-            .semantics { contentDescription = description }
-    ) {
-        drawPhoneOnStand(accent)
+    val image = ImageBitmap(width.toInt(), height.toInt())
+    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(width, height)) {
+        drawRoundRect(Color(0xFF18222A), cornerRadius = CornerRadius(margin))
+        var y = margin
+        texts.forEach { (text, below) ->
+            drawText(text, topLeft = Offset(margin, y))
+            y += text.size.height + below
+        }
+        translate(left = (width - 200f * step) / 2, top = y) { drawPhoneOnStand(accent, step) }
     }
+    image.asAndroidBitmap()
 }
 
-// Line drawing on a 200 x 170 grid, scaled to the canvas
-private fun DrawScope.drawPhoneOnStand(accent: Color) {
-    val k = size.width / 200f
+// A phone on a stand, its camera looking down at a sheet of paper. Line drawing on a 200 x 170
+// grid, where one step is [k] pixels.
+private fun DrawScope.drawPhoneOnStand(accent: Color, k: Float) {
     fun p(x: Float, y: Float) = Offset(x * k, y * k)
     fun polygon(points: List<Offset>) = Path().apply {
         moveTo(points[0].x, points[0].y)

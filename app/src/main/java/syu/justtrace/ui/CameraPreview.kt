@@ -6,13 +6,15 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
-import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.Preview
-import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
@@ -31,10 +33,10 @@ import kotlinx.coroutines.delay
  *
  * The camera's own zoom is used as far as it goes. Any zoom beyond the camera's range (some
  * cameras report no zoom at all) is made up by enlarging the preview, so the requested zoom
- * is always visible.
+ * is always visible. A new zoom is reached in a short glide instead of a jump.
  *
- * @param focusLocked focuses once on the middle of the view and then keeps that focus, so a hand
- * in front of the paper doesn't change it; false lets the camera focus by itself
+ * @param focusLocked keeps the focus as it is, so a hand in front of the paper doesn't change it;
+ * false lets the camera focus by itself
  * @param onCameraReady called once the camera is known, with what it can do
  * @param onWorkingChange called with false when there is no camera or it can't be opened, and
  * with true once it works
@@ -57,16 +59,22 @@ fun CameraPreview(
         }
     }
     var camera by remember { mutableStateOf<Camera?>(null) }
+    var abilities by remember { mutableStateOf(CameraAbilities()) }
     // The camera closes whenever the app is in the background, and forgets its settings then
     var isOpen by remember { mutableStateOf(false) }
     var hasFailed by remember { mutableStateOf(false) }
 
-    fun connect() = startCamera(context, lifecycleOwner, previewView) { connected ->
+    val focusReader = remember { FocusReader() }
+    // The locked focus, kept so that it is the same after the camera was closed
+    var heldFocus: Float? by rememberSaveable { mutableStateOf(null) }
+
+    fun connect() = startCamera(context, lifecycleOwner, previewView, focusReader) { connected ->
         camera = connected
         if (connected == null) {
             onWorkingChange(false)
         } else {
-            onCameraReady(abilitiesOf(connected.cameraInfo))
+            abilities = abilitiesOf(connected.cameraInfo)
+            onCameraReady(abilities)
         }
     }
     LaunchedEffect(Unit) { connect() }
@@ -83,20 +91,30 @@ fun CameraPreview(
         }
     }
 
-    val abilities = remember(camera) { camera?.let { abilitiesOf(it.cameraInfo) } ?: CameraAbilities() }
-    val split = splitZoom(zoomRatio, abilities.minZoom, abilities.maxZoom)
+    // Only read outside of composition, so the glide doesn't rebuild anything
+    val shownZoom = animateFloatAsState(
+        targetValue = zoomRatio,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium, visibilityThreshold = 0.001f),
+        label = "zoom"
+    )
+    fun split() = splitZoom(shownZoom.value, abilities.minZoom, abilities.maxZoom)
 
     // Null while the camera is closed, so every setting is applied again when it opens
     val control = remember(camera, isOpen) { camera?.cameraControl?.takeIf { isOpen } }
 
     // Ask the camera for the part of the zoom it supports
-    LaunchedEffect(control, split.cameraZoom) { control?.setZoomRatio(split.cameraZoom) }
+    LaunchedEffect(control) {
+        if (control != null) snapshotFlow { split().cameraZoom }.collect { control.setZoomRatio(it) }
+    }
     LaunchedEffect(control, flashlight) { control?.enableTorch(flashlight) }
     LaunchedEffect(control, focusLocked) {
+        if (control == null) return@LaunchedEffect
         if (focusLocked) {
-            control?.startFocusAndMetering(focusOnMiddle)
+            if (abilities.canHoldFocus && heldFocus == null) heldFocus = focusReader.distance
+            control.lockFocus(heldFocus)
         } else {
-            control?.cancelFocusAndMetering()
+            heldFocus = null
+            control.unlockFocus(abilities.canHoldFocus)
         }
     }
 
@@ -123,8 +141,9 @@ fun CameraPreview(
                 .matchParentSize()
                 .graphicsLayer {
                     // Enlarge the preview for zoom the camera can't do itself
-                    scaleX = split.previewScale
-                    scaleY = split.previewScale
+                    val scale = split().previewScale
+                    scaleX = scale
+                    scaleY = scale
                 }
         )
     }
@@ -138,24 +157,20 @@ data class CameraAbilities(
     val minZoom: Float = 1f,
     val maxZoom: Float = 1f,
     val hasFlashlight: Boolean = false,
+    val canHoldFocus: Boolean = false,
     val canLockFocus: Boolean = false
 )
 
 private fun abilitiesOf(info: CameraInfo): CameraAbilities {
     val zoom = info.zoomState.value
+    val canHoldFocus = canHoldFocus(info)
     return CameraAbilities(
         minZoom = zoom?.minZoomRatio ?: 1f,
         maxZoom = zoom?.maxZoomRatio ?: 1f,
         hasFlashlight = info.hasFlashUnit(),
-        canLockFocus = info.isFocusMeteringSupported(focusOnMiddle)
+        canHoldFocus = canHoldFocus,
+        canLockFocus = canHoldFocus || canFocusOnce(info)
     )
-}
-
-// Focuses once and stays there: without "auto cancel" the camera doesn't go back to focusing
-// by itself after a few seconds
-private val focusOnMiddle: FocusMeteringAction by lazy {
-    val middle = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(0.5f, 0.5f)
-    FocusMeteringAction.Builder(middle, FocusMeteringAction.FLAG_AF).disableAutoCancel().build()
 }
 
 /** How a requested zoom is shared between the camera and enlarging the preview. */
@@ -173,11 +188,15 @@ internal fun splitZoom(requested: Float, cameraMin: Float, cameraMax: Float): Zo
     return ZoomSplit(cameraZoom, previewScale)
 }
 
-/** Connects the back camera to [previewView]; [onResult] gets null if that isn't possible. */
+/**
+ * Connects the back camera to [previewView], with its focus read by [focusReader]; [onResult]
+ * gets null if that isn't possible.
+ */
 private fun startCamera(
     context: Context,
     lifecycleOwner: LifecycleOwner,
     previewView: PreviewView,
+    focusReader: FocusReader,
     onResult: (Camera?) -> Unit
 ) {
     val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
@@ -187,7 +206,7 @@ private fun startCamera(
         if (lifecycleOwner.lifecycle.currentState == Lifecycle.State.DESTROYED) return@addListener
         val camera = try {
             val cameraProvider = cameraProviderFuture.get()
-            val preview = Preview.Builder().build().also {
+            val preview = Preview.Builder().also(focusReader::attachTo).build().also {
                 it.setSurfaceProvider(previewView.surfaceProvider)
             }
             // Unbind all use cases before rebinding

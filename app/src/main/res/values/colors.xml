@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1F7AA5</color>
+    <color name="ic_launcher_background">#E1E9EC</color>
 
     <!-- The window while the app starts, and the permission screen -->
     <color name="window_background">#141218</color>
