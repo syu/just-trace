@@ -48,3 +48,4 @@ Built with Kotlin, Jetpack Compose, Material 3 and CameraX.
 
 - [Privacy policy](https://syu.github.io/just-trace/privacy/)
 - Questions and problems: simpleyetuseful.dev+support@gmail.com
+- Website: [simpleyetuseful.com](http://simpleyetuseful.com)
