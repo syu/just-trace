@@ -1,0 +1,203 @@
+package syu.justtrace.ui
+
+import android.content.Context
+import android.util.Log
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraInfo
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
+import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Observer
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+
+/**
+ * Camera preview with zoom, flashlight and focus lock.
+ *
+ * The camera's own zoom is used as far as it goes. Any zoom beyond the camera's range (some
+ * cameras report no zoom at all) is made up by enlarging the preview, so the requested zoom
+ * is always visible.
+ *
+ * @param focusLocked focuses once on the middle of the view and then keeps that focus, so a hand
+ * in front of the paper doesn't change it; false lets the camera focus by itself
+ * @param onCameraReady called once the camera is known, with what it can do
+ * @param onWorkingChange called with false when there is no camera or it can't be opened, and
+ * with true once it works
+ */
+@Composable
+fun CameraPreview(
+    zoomRatio: Float,
+    flashlight: Boolean,
+    focusLocked: Boolean,
+    modifier: Modifier = Modifier,
+    onCameraReady: (CameraAbilities) -> Unit = {},
+    onWorkingChange: (working: Boolean) -> Unit = {}
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val previewView = remember {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+    }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    // The camera closes whenever the app is in the background, and forgets its settings then
+    var isOpen by remember { mutableStateOf(false) }
+    var hasFailed by remember { mutableStateOf(false) }
+
+    fun connect() = startCamera(context, lifecycleOwner, previewView) { connected ->
+        camera = connected
+        if (connected == null) {
+            onWorkingChange(false)
+        } else {
+            onCameraReady(abilitiesOf(connected.cameraInfo))
+        }
+    }
+    LaunchedEffect(Unit) { connect() }
+
+    // CameraX tries again by itself after an error, but then it may never report the camera as
+    // open (seen in 1.6.2: "Impermissible state transition"). Connecting again clears that.
+    LaunchedEffect(hasFailed) {
+        if (!hasFailed) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(RECONNECT_MILLIS)
+                connect()
+            }
+        }
+    }
+
+    val abilities = remember(camera) { camera?.let { abilitiesOf(it.cameraInfo) } ?: CameraAbilities() }
+    val split = splitZoom(zoomRatio, abilities.minZoom, abilities.maxZoom)
+
+    // Null while the camera is closed, so every setting is applied again when it opens
+    val control = remember(camera, isOpen) { camera?.cameraControl?.takeIf { isOpen } }
+
+    // Ask the camera for the part of the zoom it supports
+    LaunchedEffect(control, split.cameraZoom) { control?.setZoomRatio(split.cameraZoom) }
+    LaunchedEffect(control, flashlight) { control?.enableTorch(flashlight) }
+    LaunchedEffect(control, focusLocked) {
+        if (focusLocked) {
+            control?.startFocusAndMetering(focusOnMiddle)
+        } else {
+            control?.cancelFocusAndMetering()
+        }
+    }
+
+    DisposableEffect(camera) {
+        val state = camera?.cameraInfo?.cameraState
+        val observer = Observer<CameraState> {
+            isOpen = it.type == CameraState.Type.OPEN
+            if (isOpen) {
+                hasFailed = false
+                onWorkingChange(true)
+            } else if (it.error != null) {
+                hasFailed = true
+                onWorkingChange(false)
+            }
+        }
+        state?.observe(lifecycleOwner, observer)
+        onDispose { state?.removeObserver(observer) }
+    }
+
+    Box(modifier = modifier.clipToBounds()) {
+        AndroidView(
+            factory = { previewView },
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    // Enlarge the preview for zoom the camera can't do itself
+                    scaleX = split.previewScale
+                    scaleY = split.previewScale
+                }
+        )
+    }
+}
+
+// Long enough for a slow camera to open before the next try
+private const val RECONNECT_MILLIS = 4000L
+
+/** What the phone's camera can do. */
+data class CameraAbilities(
+    val minZoom: Float = 1f,
+    val maxZoom: Float = 1f,
+    val hasFlashlight: Boolean = false,
+    val canLockFocus: Boolean = false
+)
+
+private fun abilitiesOf(info: CameraInfo): CameraAbilities {
+    val zoom = info.zoomState.value
+    return CameraAbilities(
+        minZoom = zoom?.minZoomRatio ?: 1f,
+        maxZoom = zoom?.maxZoomRatio ?: 1f,
+        hasFlashlight = info.hasFlashUnit(),
+        canLockFocus = info.isFocusMeteringSupported(focusOnMiddle)
+    )
+}
+
+// Focuses once and stays there: without "auto cancel" the camera doesn't go back to focusing
+// by itself after a few seconds
+private val focusOnMiddle: FocusMeteringAction by lazy {
+    val middle = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(0.5f, 0.5f)
+    FocusMeteringAction.Builder(middle, FocusMeteringAction.FLAG_AF).disableAutoCancel().build()
+}
+
+/** How a requested zoom is shared between the camera and enlarging the preview. */
+internal data class ZoomSplit(val cameraZoom: Float, val previewScale: Float)
+
+/**
+ * Splits [requested] zoom into what the camera can do ([cameraMin]..[cameraMax]) and the rest,
+ * which is done by scaling the preview. The preview is never scaled below 1, so a request
+ * below the camera's minimum just uses the minimum.
+ */
+internal fun splitZoom(requested: Float, cameraMin: Float, cameraMax: Float): ZoomSplit {
+    val max = maxOf(cameraMin, cameraMax)
+    val cameraZoom = requested.coerceIn(cameraMin, max)
+    val previewScale = maxOf(1f, requested / cameraZoom)
+    return ZoomSplit(cameraZoom, previewScale)
+}
+
+/** Connects the back camera to [previewView]; [onResult] gets null if that isn't possible. */
+private fun startCamera(
+    context: Context,
+    lifecycleOwner: LifecycleOwner,
+    previewView: PreviewView,
+    onResult: (Camera?) -> Unit
+) {
+    val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+
+    cameraProviderFuture.addListener({
+        // The screen may be gone by now, for example when the phone was turned
+        if (lifecycleOwner.lifecycle.currentState == Lifecycle.State.DESTROYED) return@addListener
+        val camera = try {
+            val cameraProvider = cameraProviderFuture.get()
+            val preview = Preview.Builder().build().also {
+                it.setSurfaceProvider(previewView.surfaceProvider)
+            }
+            // Unbind all use cases before rebinding
+            cameraProvider.unbindAll()
+            cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+        } catch (e: Exception) {
+            // CameraX reports a missing or broken camera with several kinds of exception
+            Log.w("CameraPreview", "Can't start the camera", e)
+            null
+        }
+        onResult(camera)
+    }, ContextCompat.getMainExecutor(context))
+}

@@ -1,0 +1,147 @@
+package syu.justtrace.ui
+
+import android.content.ContentResolver
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The parts of the bottom panel that open above its buttons, one at a time. */
+enum class Panel { OPACITY, ZOOM, TURN, OUTLINE }
+
+/**
+ * The picture, its outline and every setting. Kept here so they survive turning the phone; they
+ * are only in memory and are gone once the app closes.
+ */
+class TraceViewModel : ViewModel() {
+
+    private var picture: Picture? by mutableStateOf(null)
+
+    /** Whether a picture has been opened. */
+    val hasImage get() = picture != null
+
+    /** The picture to draw: the outline once it is ready, otherwise the original. */
+    val shownImage: Bitmap?
+        get() = picture?.let { if (outlineLevel != null) it.outline ?: it.original else it.original }
+
+    /** True when a picture couldn't be opened, until [openFailedShown] is called. */
+    var openFailed by mutableStateOf(false)
+        private set
+
+    var opacity by mutableStateOf(0.5f)
+    var placement by mutableStateOf(Placement())
+
+    /** While true, touching the picture doesn't move, resize or turn it. */
+    var locked by mutableStateOf(false)
+
+    /** The outline level, or null while the original picture is shown. */
+    var outlineLevel: Float? by mutableStateOf(null)
+
+    var zoomRatio by mutableStateOf(1f)
+
+    var flashlight by mutableStateOf(false)
+    var focusLocked by mutableStateOf(false)
+
+    /** What the camera can do; known once it is open. */
+    var camera by mutableStateOf(CameraAbilities())
+        private set
+    val zoomRange get() = zoomSliderRange(camera.minZoom, camera.maxZoom)
+
+    /** False when there is no camera or it can't be opened. */
+    var cameraWorks by mutableStateOf(true)
+
+    /** Whether the bottom panel is shown at all, and which part of it is open. */
+    var controlsShown by mutableStateOf(true)
+        private set
+    var openPanel: Panel? by mutableStateOf(null)
+        private set
+
+    private var loading: Job? = null
+
+    init {
+        viewModelScope.launch { keepOutlineDrawn() }
+    }
+
+    /** Opens a picture in the background. Opening another one cancels it. */
+    fun open(resolver: ContentResolver, uri: Uri) {
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            val loaded = loadImage(resolver, uri)
+            if (loaded == null) {
+                openFailed = true
+                return@launch
+            }
+            picture = Picture(loaded)
+            outlineLevel = null
+            placement = Placement()
+            locked = false
+            openPanel = Panel.OPACITY
+        }
+    }
+
+    fun openFailedShown() {
+        openFailed = false
+    }
+
+    fun cameraReady(abilities: CameraAbilities) {
+        camera = abilities
+        zoomRatio = zoomRatio.coerceIn(zoomRange)
+    }
+
+    /** Opens [panel], or closes it if it is the open one. */
+    fun toggle(panel: Panel) {
+        openPanel = if (openPanel == panel) null else panel
+    }
+
+    fun showControls(shown: Boolean) {
+        controlsShown = shown
+        if (!shown) openPanel = null
+    }
+
+    /**
+     * Redraws the outline whenever the picture or the level changes.
+     *
+     * Edge detection is the slow part, so it runs once per picture, the first time the outline
+     * is turned on. Each level is then one quick pass; levels that arrive while one is drawn
+     * are skipped, except the latest.
+     */
+    private suspend fun keepOutlineDrawn() {
+        snapshotFlow { picture.takeIf { outlineLevel != null } }.filterNotNull().collectLatest { picture ->
+            val edges = picture.edges ?: withContext(Dispatchers.Default) {
+                EdgeMap.of(picture.original, checkCancelled = { ensureActive() })
+            }
+            picture.edges = edges
+
+            val buffer = IntArray(edges.width * edges.height)
+            snapshotFlow { outlineLevel?.toInt() }.filterNotNull().conflate().collect { level ->
+                picture.outline = withContext(Dispatchers.Default) { edges.render(level, buffer) }
+            }
+        }
+    }
+}
+
+/** An opened picture with what is worked out from it: its edges, and the outline last drawn. */
+private class Picture(val original: Bitmap) {
+    var edges: EdgeMap? = null
+    var outline: Bitmap? by mutableStateOf(null)
+}
+
+// The slider always goes to at least 4x; beyond the camera's own zoom the preview is
+// enlarged. Very long camera ranges are capped so the slider stays usable.
+private const val MIN_ZOOM_SLIDER_MAX = 4f
+private const val MAX_ZOOM_SLIDER_MAX = 10f
+
+internal fun zoomSliderRange(cameraMin: Float, cameraMax: Float): ClosedFloatingPointRange<Float> =
+    cameraMin..maxOf(MIN_ZOOM_SLIDER_MAX, minOf(cameraMax, MAX_ZOOM_SLIDER_MAX))

@@ -1,0 +1,59 @@
+<resources>
+    <string name="app_name">Just Trace</string>
+
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="privacy_policy_address" translatable="false">https://syu.github.io/just-trace/privacy/</string>
+
+    <!-- Permission screen -->
+    <string name="permission_welcome_title">Welcome to %1$s!</string>
+    <string name="permission_welcome_text">The app uses the camera to show your paper on the screen while you draw. It doesn\'t take photos or record video.</string>
+    <string name="permission_denied_title">The camera is needed</string>
+    <string name="permission_denied_text">Tracing works by showing your picture over the camera view of your paper. Without the camera, the app can\'t show the paper.</string>
+    <string name="permission_blocked_title">Camera access is off</string>
+    <string name="permission_blocked_text">To use %1$s, open its settings, tap Permissions, then Camera, and allow it.</string>
+    <string name="allow_camera">Allow camera</string>
+    <string name="open_settings">Open settings</string>
+
+    <!-- Start hint -->
+    <string name="hint_title">Trace a picture onto paper</string>
+    <string name="hint_text">This app shows a picture over your camera view, so you can copy it onto paper by hand.</string>
+    <string name="hint_step_stand">1. Put your phone on a stand</string>
+    <string name="hint_step_open">2. Tap the folder to open a picture</string>
+    <string name="hint_step_draw">3. Draw while watching the screen</string>
+    <string name="hint_drawing">A phone on a stand above a sheet of paper</string>
+
+    <!-- Bottom panel: buttons -->
+    <string name="select_image">Select Image</string>
+    <string name="opacity">Opacity</string>
+    <string name="zoom">Zoom and Camera</string>
+    <string name="flashlight">Flashlight</string>
+    <string name="lock_focus">Lock Focus</string>
+    <string name="flip_and_rotate">Flip and Rotate</string>
+    <string name="outline">Outline</string>
+    <string name="lock_picture">Lock Picture</string>
+    <string name="flip_horizontally">Flip Horizontally</string>
+    <string name="flip_vertically">Flip Vertically</string>
+    <string name="rotate_left">Rotate Left</string>
+    <string name="rotate_right">Rotate Right</string>
+    <string name="reset_flip_and_rotation">Reset Flip and Rotation</string>
+    <string name="reset_position_and_size">Reset Position and Size</string>
+    <string name="outline_off">Off</string>
+    <string name="turn_outline_off">Turn outline off</string>
+
+    <!-- Messages -->
+    <string name="image_failed">This picture can\'t be opened. Try another one.</string>
+
+    <string name="camera_failed_title">The camera can\'t be opened</string>
+    <string name="camera_failed_text">Another app may be using it, or this phone has no back camera. Close other apps that use the camera.</string>
+
+    <!-- Bottom panel: current values -->
+    <string name="opacity_value">Opacity: %1$d%%</string>
+    <string name="zoom_value">Zoom: %1$.1fx</string>
+    <string name="outline_value">Outline Level: %1$d</string>
+    <string name="outline_value_off">Outline: Off</string>
+    <string name="rotation_value">Rotation: %1$d°</string>
+    <string name="rotation_value_mirrored_horizontally">Rotation: %1$d°, mirrored horizontally</string>
+    <string name="rotation_value_mirrored_vertically">Rotation: %1$d°, mirrored vertically</string>
+    <string name="rotation_value_mirrored_both">Rotation: %1$d°, mirrored both ways</string>
+</resources>
+

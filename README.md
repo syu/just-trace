@@ -1,0 +1,50 @@
+# Just Trace
+
+An Android app that shows a picture over the camera view, so you can copy it onto paper by hand.
+Put the phone on a stand above the paper, open a picture and draw while watching the screen.
+
+## Features
+
+- Opens any picture on the phone, with adjustable opacity
+- Outline mode that shows only the lines of the picture, so the paper stays visible
+- Move, resize and turn the picture with your fingers; rotate by 90°, flip or reset it with buttons
+- Lock that keeps the picture in place while you draw
+- Camera zoom, flashlight and focus lock, where the phone's camera supports them
+- Keeps the screen on, and keeps the picture and settings when the phone is turned
+
+The app works without an internet connection. It shows no ads and doesn't save or send pictures.
+
+## Requirements
+
+Android 6 or newer and a back camera. The only permission the app asks for is the camera.
+
+## Building
+
+Open the project in a current version of Android Studio, or run:
+
+```powershell
+.\gradlew.bat testDebugUnitTest lintDebug assembleDebug
+```
+
+Gestures have tests that run on a phone or emulator:
+
+```powershell
+.\gradlew.bat connectedDebugAndroidTest
+```
+
+Release builds are unsigned unless these Gradle properties are set. Keep them outside the project,
+in `.gradle/gradle.properties` in your home folder. Write the full path, with forward slashes:
+
+```properties
+justTraceStoreFile=D:/full/path/to/keystore.jks
+justTraceStorePassword=...
+justTraceKeyAlias=...
+justTraceKeyPassword=...
+```
+
+Built with Kotlin, Jetpack Compose, Material 3 and CameraX.
+
+## Privacy and contact
+
+- [Privacy policy](https://syu.github.io/just-trace/privacy/)
+- Questions and problems: simpleyetuseful.dev+support@gmail.com
