@@ -46,7 +46,7 @@ private fun lookForSheet(frame: PreviewFrame, focalShare: Float): PaperLook {
     // Both are copies made for this alone, and the frame is large
     small.recycle()
     if (small !== frame.bitmap) frame.bitmap.recycle()
-    val search = when (val result = findSheet(GreyImage(width, height, grayOn(0, argb)))) {
+    val search = when (val result = findSheetIn(width, height, argb)) {
         is SheetSearch.Found -> result
         SheetSearch.NoSheet -> return PaperLook.Unseen(R.string.paper_not_found)
         SheetSearch.CutOff -> return PaperLook.Unseen(R.string.paper_cut_off)

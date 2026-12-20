@@ -51,10 +51,10 @@ class SheetFinderTest {
     }
 
     /**
-     * The camera frame saved as [name] in the test resources, shrunk and turned grey as the app
-     * does before it looks for the sheet.
+     * What looking for the sheet in the camera frame saved as [name] in the test resources gives,
+     * with the frame shrunk as the app does.
      */
-    private fun cameraFrame(name: String): GreyImage {
+    private fun searchCameraFrame(name: String): SheetSearch {
         val frame = javaClass.getResourceAsStream("/$name").use { ImageIO.read(it) }
         val (width, height) = searchSize(frame.width, frame.height)
         val small = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
@@ -64,7 +64,7 @@ class SheetFinderTest {
             dispose()
         }
         val argb = small.getRGB(0, 0, width, height, null, 0, width)
-        return GreyImage(width, height, grayOn(0, argb))
+        return findSheetIn(width, height, argb)
     }
 
     private fun assertCorners(expected: List<Offset>, found: SheetSearch, tolerance: Float) {
@@ -113,6 +113,20 @@ class SheetFinderTest {
     }
 
     @Test
+    fun findsWarmlyLitPaperOnABlueDesk() {
+        // Under a warm lamp the paper looks redder than the blue desk, so only its brightness
+        // sets it apart
+        val random = Random(1)
+        val argb = IntArray(240 * 320) { i ->
+            val middle = Offset(i % 240 + 0.5f, i / 240 + 0.5f)
+            val (red, green, blue) = if (inside(middle, sheet)) Triple(230, 210, 180) else Triple(30, 70, 140)
+            val noise = random.nextInt(-8, 9)
+            (0xFF shl 24) or ((red + noise) shl 16) or ((green + noise) shl 8) or (blue + noise)
+        }
+        assertCorners(sheet, findSheetIn(240, 320, argb), 0.7f)
+    }
+
+    @Test
     fun paperLikeTheDeskIsNotTaken() {
         assertEquals(SheetSearch.NoSheet, findSheet(photo(sheet, paper = DESK + 25)))
     }
@@ -156,20 +170,28 @@ class SheetFinderTest {
     fun findsASheetOnALightWoodenDesk() {
         // An S24's camera frame: a sheet on a wooden desk lit from the front, under a light wall
         val corners = listOf(Offset(18.5f, 98.9f), Offset(107f, 93.3f), Offset(129.3f, 211.8f), Offset(14f, 220.5f))
-        assertCorners(corners, findSheet(cameraFrame("sheet-on-light-wood.png")), 1.5f)
+        assertCorners(corners, searchCameraFrame("sheet-on-light-wood.png"), 1.5f)
     }
 
     @Test
     fun findsASheetUnderGreenLight() {
         // An S24's camera frame: a sheet on a darker wooden desk under a green lamp, seen more squarely
         val corners = listOf(Offset(12.4f, 39.2f), Offset(122.3f, 39.3f), Offset(134.5f, 185.2f), Offset(6.1f, 187.1f))
-        assertCorners(corners, findSheet(cameraFrame("sheet-under-green-light.png")), 1.5f)
+        assertCorners(corners, searchCameraFrame("sheet-under-green-light.png"), 1.5f)
     }
 
     @Test
     fun findsASheetSeenWithTheWideCamera() {
         // An S24's camera frame at 0.77x zoom: a sheet on an evenly lit wooden desk
         val corners = listOf(Offset(21.3f, 93.5f), Offset(117.8f, 93.9f), Offset(132.9f, 232.4f), Offset(5.5f, 233f))
-        assertCorners(corners, findSheet(cameraFrame("sheet-seen-wide.png")), 1.5f)
+        assertCorners(corners, searchCameraFrame("sheet-seen-wide.png"), 1.5f)
+    }
+
+    @Test
+    fun findsASheetWhoseFarEndIsDarkerThanTheDeskNearIt() {
+        // An S24's camera frame: a sheet on a wooden desk lit from the front, so no brightness
+        // alone parts the sheet's far end from the light wood near the phone
+        val corners = listOf(Offset(23.1f, 49.4f), Offset(129.4f, 49.7f), Offset(141.1f, 191.9f), Offset(14.6f, 191.5f))
+        assertCorners(corners, searchCameraFrame("sheet-shaded-on-light-wood.png"), 1.5f)
     }
 }

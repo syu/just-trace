@@ -76,6 +76,31 @@ internal sealed interface SheetSearch {
 }
 
 /**
+ * Looks for the sheet in a [width] x [height] frame of [argb] pixels, as [findSheet] does, first by
+ * how much the pixels look like paper, then by brightness alone, which does better for paper under
+ * a warm lamp on a cool desk.
+ */
+internal fun findSheetIn(width: Int, height: Int, argb: IntArray): SheetSearch {
+    val brightness = grayOn(0, argb)
+    val byLikeness = findSheet(GreyImage(width, height, paperLikeness(argb, brightness)))
+    if (byLikeness is SheetSearch.Found) return byLikeness
+    val byBrightness = findSheet(GreyImage(width, height, brightness))
+    return if (byBrightness is SheetSearch.Found) byBrightness else byLikeness
+}
+
+/**
+ * How much each of the [argb] pixels looks like paper, from 0 to 255: its [brightness], raised by
+ * as much as it is bluer than red, or lowered by as much as it is redder. Cameras show paper white
+ * or a little blue, so a warm desk such as wood stays well below it even where it is lit almost as
+ * brightly. On a grey desk this is just brightness.
+ */
+private fun paperLikeness(argb: IntArray, brightness: IntArray) = IntArray(argb.size) { i ->
+    val blue = argb[i] and 0xFF
+    val red = (argb[i] shr 16) and 0xFF
+    (brightness[i] + blue - red).coerceIn(0, 255)
+}
+
+/**
  * Looks for the sheet of paper in [image], which is upright as seen on the screen. Corners are
  * in its pixels, with a pixel's top left corner at whole numbers. The sheet is the shape at the
  * middle of the image, or the largest one if nothing is at the middle.
