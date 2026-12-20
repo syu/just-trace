@@ -20,10 +20,11 @@ import kotlin.math.sqrt
 private const val MAX_ASPECT = 4f
 
 /**
- * A sheet of paper seen with a camera [slant], as a rectangle in the flat view of [slantMatrix]:
- * its [centre], its [size], and the [angle] by which it is turned clockwise, in degrees.
+ * A sheet of paper seen with a camera [slant] on a [view] of that size, as a rectangle in the flat
+ * view of [slantMatrix]: its [centre], its [size], and the [angle] by which it is turned
+ * clockwise, in degrees.
  */
-internal data class SheetFit(val slant: Slant, val centre: Offset, val size: Size, val angle: Float)
+internal data class SheetFit(val slant: Slant, val centre: Offset, val size: Size, val angle: Float, val view: Size)
 
 /**
  * The sheet whose [corners], clockwise from its top left as seen, are where a camera with a
@@ -41,7 +42,7 @@ internal fun fitSheet(corners: List<Offset>, focal: Float, size: Size): SheetFit
     if (width / height !in 1 / MAX_ASPECT..MAX_ASPECT) return null
     val centre = (topLeft + topRight + bottomRight + bottomLeft) / 4f
     val angle = Math.toDegrees(atan2(top.y, top.x).toDouble()).toFloat()
-    return SheetFit(slant, centre, Size(width, height), angle)
+    return SheetFit(slant, centre, Size(width, height), angle, size)
 }
 
 /**

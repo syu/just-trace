@@ -63,5 +63,6 @@
     <string name="tilt_value_bottom">Camera tilt: %1$d°, bottom farther away</string>
     <string name="tilt_value_auto">Camera tilt: %1$d°, measured</string>
     <string name="tilt_value_auto_none">Camera tilt: none, measured</string>
+    <string name="tilt_value_paper">Camera tilt: %1$d°, from the paper</string>
 </resources>
 

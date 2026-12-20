@@ -277,7 +277,8 @@ private fun ColumnScope.TurnSection(model: TraceViewModel, visible: Boolean) {
 /**
  * The camera's tilt. The Auto button has the phone measure it; the slider sets it by hand: right
  * of the middle the top of the paper is further away, left of it the bottom, and the middle itself
- * turns the slant off. While the tilt is measured, the slider shows its forward part.
+ * turns the slant off. While the tilt is measured or taken from the paper, which may lean it to a
+ * side, the slider shows its forward part.
  */
 @Composable
 private fun TiltSlider(model: TraceViewModel) {
@@ -286,6 +287,7 @@ private fun TiltSlider(model: TraceViewModel) {
     val tilt = slant.forwardTilt
     val degrees = slant.degrees.roundToInt()
     val label = when {
+        model.fittedToPaper -> stringResource(R.string.tilt_value_paper, degrees)
         degrees == 0 -> stringResource(if (auto) R.string.tilt_value_auto_none else R.string.tilt_value_none)
         auto -> stringResource(R.string.tilt_value_auto, degrees)
         tilt > 0f -> stringResource(R.string.tilt_value_top, degrees)

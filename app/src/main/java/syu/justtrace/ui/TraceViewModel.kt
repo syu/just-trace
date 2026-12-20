@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Size
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -47,21 +48,25 @@ class TraceViewModel : ViewModel() {
     var placement by mutableStateOf(Placement())
 
     /**
-     * Whether the gravity sensor measures the camera's tilt; otherwise the slider sets it. Like
-     * the tilt itself, this comes from how the phone stands, so it stays for the next picture.
+     * What sets the camera's tilt. Like the tilt itself, this comes from how the phone stands, so
+     * it stays for the next picture.
      */
-    var autoTilt by mutableStateOf(true)
-        private set
+    private var tiltSource by mutableStateOf(TiltSource.SENSOR)
 
-    /** The tilt the slider sets, in degrees as in [tiltMatrix]. */
-    var sliderTilt by mutableStateOf(0f)
-        private set
+    /** Whether the gravity sensor measures the camera's tilt. */
+    val autoTilt get() = tiltSource == TiltSource.SENSOR
+
+    /** Whether the tilt was last taken from the paper, when the picture was fitted to it. */
+    val fittedToPaper get() = tiltSource == TiltSource.PAPER
+
+    /** The tilt set by the slider or by the paper. */
+    private var manualSlant by mutableStateOf(Slant())
 
     /** The tilt last measured, or null while nothing is measured since Auto was turned on. */
     private var measuredSlant: Slant? by mutableStateOf(null)
 
     /** How the camera is tilted over the paper. */
-    val slant get() = if (autoTilt) measuredSlant ?: Slant() else Slant.forward(sliderTilt)
+    val slant get() = if (autoTilt) measuredSlant ?: Slant() else manualSlant
 
     /**
      * Whether the tilt is measured now. The lock holds the measured tilt, so the picture stays
@@ -71,7 +76,7 @@ class TraceViewModel : ViewModel() {
 
     /** Has the gravity sensor measure the tilt from now on. */
     fun measureTilt() {
-        autoTilt = true
+        tiltSource = TiltSource.SENSOR
         measuredSlant = null
     }
 
@@ -80,10 +85,23 @@ class TraceViewModel : ViewModel() {
         if (measuresTilt) measuredSlant = slant
     }
 
-    /** Sets the tilt by hand, which stops measuring it. */
+    /** Sets the tilt by hand, in degrees as in [tiltMatrix], which stops measuring it. */
     fun tiltByHand(degrees: Float) {
-        autoTilt = false
-        sliderTilt = degrees
+        tiltSource = TiltSource.HAND
+        manualSlant = Slant.forward(degrees)
+    }
+
+    /**
+     * Takes the tilt from the [sheet] found on the screen, and fits the picture to the sheet.
+     * Nothing changes while [locked].
+     */
+    internal fun fitToPaper(sheet: SheetFit) {
+        if (locked) return
+        tiltSource = TiltSource.PAPER
+        manualSlant = sheet.slant
+        val image = shownImage ?: return
+        val picture = Size(image.width.toFloat(), image.height.toFloat())
+        placement = placement.fittedTo(sheet.size, sheet.centre, sheet.angle, sheet.view, picture, fit)
     }
 
     /** While true, touching the picture doesn't move, resize or turn it, and [measuresTilt] stops. */
@@ -181,6 +199,8 @@ class TraceViewModel : ViewModel() {
         }
     }
 }
+
+private enum class TiltSource { SENSOR, HAND, PAPER }
 
 /** An opened picture with what is worked out from it: its edges, and the outline last drawn. */
 private class Picture(

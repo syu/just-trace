@@ -35,31 +35,32 @@ class PaperFitTest {
         assertEquals(expected.size.width, actual.size.width, 0.2f)
         assertEquals(expected.size.height, actual.size.height, 0.2f)
         assertAngle(expected.angle, actual.angle, 0.05f)
+        assertEquals(expected.view, actual.view)
     }
 
     @Test
     fun aSheetSeenSquarely() {
-        assertSheet(SheetFit(Slant(), Offset.Zero, Size(400f, 300f), 0f), fit(sheet))
+        assertSheet(SheetFit(Slant(), Offset.Zero, Size(400f, 300f), 0f, screen), fit(sheet))
     }
 
     @Test
     fun aSlantedSheetIsFoundInTheFlatViewOfItsSlant() {
         val slant = Slant(25f, -6f)
-        assertSheet(SheetFit(slant, Offset.Zero, Size(400f, 300f), 0f), fit(seen(sheet, slant)))
+        assertSheet(SheetFit(slant, Offset.Zero, Size(400f, 300f), 0f, screen), fit(seen(sheet, slant)))
     }
 
     @Test
     fun aSheetOffTheMiddleAndTurned() {
         val turned = sheet.map { it.rotatedBy(20f) + Offset(50f, -30f) }
         val slant = Slant(30f, 140f)
-        assertSheet(SheetFit(slant, Offset(50f, -30f), Size(400f, 300f), 20f), fit(seen(turned, slant)))
+        assertSheet(SheetFit(slant, Offset(50f, -30f), Size(400f, 300f), 20f, screen), fit(seen(turned, slant)))
     }
 
     @Test
     fun aSheetStandingUpright() {
         val upright = listOf(Offset(-150f, -200f), Offset(150f, -200f), Offset(150f, 200f), Offset(-150f, 200f))
         val slant = Slant(20f)
-        assertSheet(SheetFit(slant, Offset.Zero, Size(300f, 400f), 0f), fit(seen(upright, slant)))
+        assertSheet(SheetFit(slant, Offset.Zero, Size(300f, 400f), 0f, screen), fit(seen(upright, slant)))
     }
 
     @Test
