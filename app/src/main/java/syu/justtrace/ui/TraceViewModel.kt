@@ -74,8 +74,12 @@ class TraceViewModel : ViewModel() {
      */
     val measuresTilt get() = autoTilt && (!locked || measuredSlant == null)
 
-    /** Has the gravity sensor measure the tilt from now on. */
+    /**
+     * Has the gravity sensor measure the tilt from now on. While it already does, this keeps the
+     * tilt: the sensor only reports a change, so a cleared tilt would stay empty.
+     */
     fun measureTilt() {
+        if (autoTilt) return
         tiltSource = TiltSource.SENSOR
         measuredSlant = null
     }
