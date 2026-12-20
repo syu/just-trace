@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
+import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.scale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,13 +29,16 @@ internal suspend fun lookForPaper(frames: PreviewFrames, focalShare: Float): Pap
     return withContext(Dispatchers.Default) { lookForSheet(frame, focalShare) }
 }
 
+/** The size of the copy of a [width] x [height] frame that the sheet is looked for in. */
+internal fun searchSize(width: Int, height: Int): IntSize {
+    val shrink = SEARCH_SIZE.toFloat() / maxOf(width, height)
+    return IntSize((width * shrink).roundToInt().coerceAtLeast(1), (height * shrink).roundToInt().coerceAtLeast(1))
+}
+
 private fun lookForSheet(frame: PreviewFrame, focalShare: Float): PaperLook {
     val view = Size(frame.bitmap.width.toFloat(), frame.bitmap.height.toFloat())
-    val shrink = SEARCH_SIZE / view.maxDimension
-    val small = frame.bitmap.scale(
-        (view.width * shrink).roundToInt().coerceAtLeast(1),
-        (view.height * shrink).roundToInt().coerceAtLeast(1)
-    )
+    val size = searchSize(frame.bitmap.width, frame.bitmap.height)
+    val small = frame.bitmap.scale(size.width, size.height)
     val width = small.width
     val height = small.height
     val argb = IntArray(width * height)

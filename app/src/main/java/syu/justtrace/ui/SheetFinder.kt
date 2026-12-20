@@ -18,6 +18,16 @@ import kotlin.math.sin
 // The sheet and the desk must differ by this much brightness on average, of 255
 private const val MIN_CONTRAST = 40
 
+// When the shape found doesn't look like a sheet, the brightness that counts as light is raised
+// in steps of this much, of 255
+private const val THRESHOLD_STEP = 3
+
+// A sheet has real sides, not soft shading: on average at this many points along each side, the
+// pixels this far inside must be this much brighter than those this far outside
+private const val SIDE_STEP_POINTS = 9
+private const val SIDE_STEP_REACH = 2f
+private const val MIN_SIDE_STEP = 20
+
 // The sheet must cover at least this share of the frame
 private const val MIN_AREA_SHARE = 0.03f
 
@@ -40,6 +50,13 @@ private const val MAX_CORNER_SHIFT = 0.012f
 internal class GreyImage(val width: Int, val height: Int, val pixels: IntArray) {
     init {
         require(pixels.size == width * height)
+    }
+
+    /** The brightness of the pixel that [point] lies in, or of the nearest one if it lies outside. */
+    fun at(point: Offset): Int {
+        val x = point.x.toInt().coerceIn(0, width - 1)
+        val y = point.y.toInt().coerceIn(0, height - 1)
+        return pixels[y * width + x]
     }
 }
 
@@ -66,23 +83,63 @@ internal sealed interface SheetSearch {
 internal fun findSheet(image: GreyImage): SheetSearch {
     val threshold = brightnessThreshold(image) ?: return SheetSearch.NoSheet
     val region = sheetRegion(image, threshold) ?: return SheetSearch.NoSheet
-    if (region.touchesEdge) return SheetSearch.CutOff
+    sheetShape(region, image)?.let { return SheetSearch.Found(it.corners) }
 
+    // Uneven light can make part of the desk nearly as bright as the sheet, so that it joins the
+    // sheet, and maybe the frame's edge too. Counting less as light parts them, until the sheet's
+    // own shading starts to split it. Of the shapes on the way that look like a sheet, the one
+    // whose weakest side is sharpest is taken.
+    var best: SheetShape? = null
+    for (stricter in threshold + THRESHOLD_STEP..255 step THRESHOLD_STEP) {
+        val part = sheetRegion(image, stricter) ?: break
+        val shape = sheetShape(part, image)
+        when {
+            shape != null -> if (best == null || shape.sideStep > best.sideStep) best = shape
+            best != null -> break
+        }
+    }
+    return best?.let { SheetSearch.Found(it.corners) }
+        ?: if (region.touchesEdge) SheetSearch.CutOff else SheetSearch.NotFourSided
+}
+
+/** A sheet's corners, and how much brighter it is than the desk across its weakest side. */
+private class SheetShape(val corners: List<Offset>, val sideStep: Int)
+
+/**
+ * The sheet that [region] of [image] shows, or null if it reaches the frame's edge, isn't
+ * four-sided, or any of its sides is soft, as shading is rather than an edge of paper.
+ */
+private fun sheetShape(region: Region, image: GreyImage): SheetShape? {
+    if (region.touchesEdge) return null
     val outline = region.outline()
     val hull = convexHull(outline)
-    if (hull.size < 4) return SheetSearch.NotFourSided
+    if (hull.size < 4) return null
     val rough = largestQuadrilateral(hull)
     val roughArea = polygonArea(rough)
-    if (roughArea < polygonArea(hull) * MIN_HULL_MATCH || region.size < roughArea * MIN_FILL) {
-        return SheetSearch.NotFourSided
-    }
+    if (roughArea < polygonArea(hull) * MIN_HULL_MATCH || region.size < roughArea * MIN_FILL) return null
 
     val scale = maxOf(image.width, image.height).toFloat()
     val corners = refineCorners(rough, outline, scale)
-    if (!hasSquarishCorners(corners)) return SheetSearch.NotFourSided
+    if (!hasSquarishCorners(corners)) return null
     // The hull goes clockwise on the screen, and the corners keep its order
     val first = corners.indices.minBy { corners[it].x + corners[it].y }
-    return SheetSearch.Found(List(4) { corners[(first + it) % 4] })
+    val sheet = List(4) { corners[(first + it) % 4] }
+    val sideStep = sheet.indices.minOf { sideStep(sheet[it], sheet[(it + 1) % 4], image) }
+    return if (sideStep >= MIN_SIDE_STEP) SheetShape(sheet, sideStep) else null
+}
+
+/**
+ * How much brighter [image] is on average just inside the side from [start] to [end], going
+ * clockwise round a shape on the screen, than just outside it.
+ */
+private fun sideStep(start: Offset, end: Offset, image: GreyImage): Int {
+    val along = end - start
+    val outward = Offset(along.y, -along.x) * (SIDE_STEP_REACH / along.getDistance())
+    val points = 1..SIDE_STEP_POINTS
+    return points.sumOf {
+        val point = start + along * (it / (SIDE_STEP_POINTS + 1f))
+        image.at(point - outward) - image.at(point + outward)
+    } / SIDE_STEP_POINTS
 }
 
 /**
@@ -179,11 +236,19 @@ private fun sheetRegion(image: GreyImage, threshold: Int): Region? {
     }
     val desk = BooleanArray(w * h)
     var tail = 0
-    for (i in 0 until w * h) {
-        if (atEdge(i) && widelyDark(i)) {
+    fun seed(i: Int) {
+        if (!desk[i] && widelyDark(i)) {
             desk[i] = true
             queue[tail++] = i
         }
+    }
+    for (x in 0 until w) {
+        seed(x)
+        seed((h - 1) * w + x)
+    }
+    for (y in 0 until h) {
+        seed(y * w)
+        seed(y * w + w - 1)
     }
     var head = 0
     while (head < tail) {

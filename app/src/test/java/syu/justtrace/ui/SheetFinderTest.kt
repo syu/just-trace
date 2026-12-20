@@ -4,6 +4,9 @@ import androidx.compose.ui.geometry.Offset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
@@ -17,11 +20,12 @@ class SheetFinderTest {
 
     /**
      * A [width] x [height] picture of a desk with grain and noise, and light paper with noise
-     * where a pixel's middle lies inside one of the [sheets].
+     * where a pixel's middle lies inside one of the [sheets], darker by [shade] there.
      */
     private fun photo(
         vararg sheets: List<Offset>,
         paper: Int = PAPER,
+        shade: (Offset) -> Int = { 0 },
         pencil: (Offset) -> Boolean = { false },
         light: (Offset) -> Boolean = { false }
     ): GreyImage {
@@ -33,7 +37,7 @@ class SheetFinderTest {
             val base = when {
                 pencil(middle) -> DESK - 20
                 light(middle) -> 250
-                sheets.any { inside(middle, it) } -> paper
+                sheets.any { inside(middle, it) } -> paper - shade(middle)
                 else -> DESK + (i / width % 7) * 3
             }
             (base + random.nextInt(-12, 13)).coerceIn(0, 255)
@@ -44,6 +48,23 @@ class SheetFinderTest {
     // Whether [point] is inside the convex polygon [corners], given clockwise on a screen
     private fun inside(point: Offset, corners: List<Offset>) = corners.indices.all { i ->
         cross(corners[(i + 1) % corners.size] - corners[i], point - corners[i]) >= 0
+    }
+
+    /**
+     * The camera frame saved as [name] in the test resources, shrunk and turned grey as the app
+     * does before it looks for the sheet.
+     */
+    private fun cameraFrame(name: String): GreyImage {
+        val frame = javaClass.getResourceAsStream("/$name").use { ImageIO.read(it) }
+        val (width, height) = searchSize(frame.width, frame.height)
+        val small = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+        small.createGraphics().apply {
+            setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+            drawImage(frame, 0, 0, width, height, null)
+            dispose()
+        }
+        val argb = small.getRGB(0, 0, width, height, null, 0, width)
+        return GreyImage(width, height, grayOn(0, argb))
     }
 
     private fun assertCorners(expected: List<Offset>, found: SheetSearch, tolerance: Float) {
@@ -80,6 +101,15 @@ class SheetFinderTest {
     fun aSheetCutByTheEdgeIsReported() {
         val cut = listOf(Offset(60f, -20f), Offset(180f, -20f), Offset(180f, 240f), Offset(60f, 240f))
         assertEquals(SheetSearch.CutOff, findSheet(photo(cut)))
+    }
+
+    @Test
+    fun aSheetFadingWhereTheEdgeCutsItIsReported() {
+        // Lenses darken the frame's edges. Counting less as light then parts the sheet from the
+        // edge along a soft line, which is not one of its sides.
+        val cut = listOf(Offset(60f, 80f), Offset(180f, 80f), Offset(180f, 340f), Offset(60f, 340f))
+        val fading = { p: Offset -> ((p.y - 200f) * 0.4f).coerceAtLeast(0f).toInt() }
+        assertEquals(SheetSearch.CutOff, findSheet(photo(cut, shade = fading)))
     }
 
     @Test
@@ -120,5 +150,26 @@ class SheetFinderTest {
         val middle = listOf(Offset(90f, 120f), Offset(150f, 120f), Offset(150f, 200f), Offset(90f, 200f))
         val bigger = listOf(Offset(160f, 20f), Offset(230f, 20f), Offset(230f, 300f), Offset(160f, 300f))
         assertCorners(middle, findSheet(photo(middle, bigger)), 0.7f)
+    }
+
+    @Test
+    fun findsASheetOnALightWoodenDesk() {
+        // An S24's camera frame: a sheet on a wooden desk lit from the front, under a light wall
+        val corners = listOf(Offset(18.5f, 98.9f), Offset(107f, 93.3f), Offset(129.3f, 211.8f), Offset(14f, 220.5f))
+        assertCorners(corners, findSheet(cameraFrame("sheet-on-light-wood.png")), 1.5f)
+    }
+
+    @Test
+    fun findsASheetUnderGreenLight() {
+        // An S24's camera frame: a sheet on a darker wooden desk under a green lamp, seen more squarely
+        val corners = listOf(Offset(12.4f, 39.2f), Offset(122.3f, 39.3f), Offset(134.5f, 185.2f), Offset(6.1f, 187.1f))
+        assertCorners(corners, findSheet(cameraFrame("sheet-under-green-light.png")), 1.5f)
+    }
+
+    @Test
+    fun findsASheetSeenWithTheWideCamera() {
+        // An S24's camera frame at 0.77x zoom: a sheet on an evenly lit wooden desk
+        val corners = listOf(Offset(21.3f, 93.5f), Offset(117.8f, 93.9f), Offset(132.9f, 232.4f), Offset(5.5f, 233f))
+        assertCorners(corners, findSheet(cameraFrame("sheet-seen-wide.png")), 1.5f)
     }
 }
