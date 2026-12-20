@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
@@ -18,9 +19,9 @@ import androidx.compose.ui.unit.toSize
 /**
  * Draws the overlay image over the camera preview.
  *
- * Rotation and flips are applied while drawing, around the image centre, so changing them
- * never touches the bitmap itself (no outline recomputation). At its normal size the image fills
- * the [fit] part of the screen's width or height. [opacity] and [placement] are only
+ * Rotation, flips and keystone are applied while drawing, around the image centre, so changing
+ * them never touches the bitmap itself (no outline recomputation). At its normal size the image
+ * fills the [fit] part of the screen's width or height. [opacity] and [placement] are only
  * read while drawing, so dragging redraws the canvas and nothing else. While [locked], touches
  * don't change anything.
  */
@@ -84,6 +85,8 @@ fun OverlayCanvas(
                     left = size.width / 2 + placement.offset.x * size.width,
                     top = size.height / 2 + placement.offset.y * size.height
                 )
+                // Before turning, so the narrow edge stays at the top or bottom of the screen
+                placement.perspective(Size(boxWidth, boxHeight))?.let { transform(it) }
                 scale(
                     scaleX = if (placement.flipHorizontal) -1f else 1f,
                     scaleY = if (placement.flipVertical) -1f else 1f,

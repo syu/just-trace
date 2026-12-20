@@ -95,7 +95,8 @@ class TraceViewModel : ViewModel() {
             if (showsHint) opacity = PICTURE_OPACITY
             picture = Picture(loaded)
             outlineLevel = null
-            placement = Placement()
+            // The slant comes from how the phone stands, so it stays for the next picture
+            placement = Placement(keystone = placement.keystone)
             locked = false
             openPanel = Panel.OPACITY
         }

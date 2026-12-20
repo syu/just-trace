@@ -265,7 +265,29 @@ private fun ColumnScope.TurnSection(model: TraceViewModel, visible: Boolean) {
                 onClick = { model.placement = model.placement.unturned() }
             )
         }
+        KeystoneSlider(model)
     }
+}
+
+/**
+ * Right of the middle narrows the top of the picture, left of it the bottom. The middle itself
+ * turns the slant off.
+ */
+@Composable
+private fun KeystoneSlider(model: TraceViewModel) {
+    val keystone by remember(model) { derivedStateOf { model.placement.keystone } }
+    val percent = (abs(keystone) * 100).roundToInt()
+    val label = when {
+        keystone > 0f -> stringResource(R.string.keystone_value_top, percent)
+        keystone < 0f -> stringResource(R.string.keystone_value_bottom, percent)
+        else -> stringResource(R.string.keystone_value_none)
+    }
+    SectionLabel(label, Modifier.padding(top = 8.dp))
+    Slider(
+        value = keystone,
+        onValueChange = { model.placement = model.placement.copy(keystone = keystoneForSlider(it)) },
+        valueRange = -MAX_KEYSTONE..MAX_KEYSTONE
+    )
 }
 
 /** A part of the panel that opens above the buttons, under a line showing its current value. */
@@ -273,15 +295,17 @@ private fun ColumnScope.TurnSection(model: TraceViewModel, visible: Boolean) {
 private fun ColumnScope.Section(visible: Boolean, label: String, content: @Composable () -> Unit) {
     AnimatedVisibility(visible = visible) {
         Column {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+            SectionLabel(label, Modifier.padding(bottom = 8.dp))
             content()
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
+}
+
+/** The line above a slider or a row of buttons that shows its current value. */
+@Composable
+private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text = text, style = MaterialTheme.typography.labelMedium, modifier = modifier)
 }
 
 @Composable
@@ -399,3 +423,6 @@ internal const val OUTLINE_LEVEL_MAX = 150f
 /** The outline level for a slider position, or null when the position means "off". */
 internal fun outlineLevelForSlider(value: Float): Float? =
     if (value < OUTLINE_LEVEL_MIN) null else value.coerceAtMost(OUTLINE_LEVEL_MAX)
+
+/** A perspective slider position close to the middle counts as no slant, so it is easy to undo. */
+internal fun keystoneForSlider(value: Float): Float = if (abs(value) < 0.02f) 0f else value
