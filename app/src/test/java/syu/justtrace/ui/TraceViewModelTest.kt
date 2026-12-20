@@ -84,4 +84,14 @@ class TraceViewModelTest {
         model.undo()
         assertEquals(Placement(quarterTurns = 1), model.placement)
     }
+
+    @Test
+    fun unlockingShowsThePanelThatWasHidden() {
+        model.showControls(false)
+        model.locked = true
+        model.showControls(true)
+        assertFalse(model.controlsShown)
+        model.locked = false
+        assertTrue(model.controlsShown)
+    }
 }

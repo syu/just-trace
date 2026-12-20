@@ -155,8 +155,17 @@ class TraceViewModel : ViewModel() {
         paperFitPending = false
     }
 
-    /** While true, touching the picture doesn't move, resize or turn it, and [measuresTilt] stops. */
-    var locked by mutableStateOf(false)
+    /**
+     * While true, touching the picture doesn't move, resize or turn it, [measuresTilt] stops, and
+     * only the button that unlocks it is shown. Unlocking shows the bottom panel again.
+     */
+    var locked: Boolean
+        get() = lockState
+        set(value) {
+            lockState = value
+            if (!value) controlsShown = true
+        }
+    private var lockState by mutableStateOf(false)
 
     /** The outline level, or null while the original picture is shown. */
     var outlineLevel: Float? by mutableStateOf(null)
@@ -226,7 +235,9 @@ class TraceViewModel : ViewModel() {
         openPanel = if (openPanel == panel) null else panel
     }
 
+    /** Shows or hides the bottom panel, unless the picture is [locked]. */
     fun showControls(shown: Boolean) {
+        if (locked) return
         controlsShown = shown
         if (!shown) openPanel = null
     }

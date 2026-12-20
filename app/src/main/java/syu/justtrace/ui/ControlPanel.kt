@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Icon
@@ -62,7 +63,8 @@ private val panelInsets
 
 /**
  * The buttons at the bottom of the screen, with the sliders they open above them. While hidden,
- * only a thin line is left; swiping up from it brings the panel back.
+ * only a thin line is left; swiping up from it brings the panel back. While the picture is locked,
+ * only the button that unlocks it is left.
  */
 @Composable
 fun ControlPanel(
@@ -72,7 +74,9 @@ fun ControlPanel(
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-        if (!model.controlsShown) {
+        if (model.locked) {
+            UnlockButton(model, Modifier.align(Alignment.BottomEnd))
+        } else if (!model.controlsShown) {
             // Much taller than the line it shows, so it is easy to hit
             Box(
                 contentAlignment = Alignment.BottomCenter,
@@ -92,7 +96,7 @@ fun ControlPanel(
         }
 
         AnimatedVisibility(
-            visible = model.controlsShown,
+            visible = model.controlsShown && !model.locked,
             enter = slideInVertically(initialOffsetY = { it }),
             exit = slideOutVertically(targetOffsetY = { it })
         ) {
@@ -144,6 +148,24 @@ private fun ButtonRow(model: TraceViewModel, onOpenImage: () -> Unit) {
             icon = if (model.locked) LockedIcon else UnlockedIcon,
             description = stringResource(R.string.lock_picture),
             on = model.locked,
+            onToggle = { model.locked = it }
+        )
+    }
+}
+
+/** The lock button on its own, in a dark circle so it shows over white paper. */
+@Composable
+private fun UnlockButton(model: TraceViewModel, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .windowInsetsPadding(panelInsets)
+            .padding(16.dp)
+            .background(PanelColor, CircleShape)
+    ) {
+        ToggleControl(
+            icon = LockedIcon,
+            description = stringResource(R.string.lock_picture),
+            on = true,
             onToggle = { model.locked = it }
         )
     }
