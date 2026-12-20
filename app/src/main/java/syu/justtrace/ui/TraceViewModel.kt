@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The parts of the bottom panel that open above its buttons, one at a time. */
-enum class Panel { OPACITY, ZOOM, TURN, OUTLINE }
+enum class Panel { OPACITY, TURN, OUTLINE }
 
 /**
  * The picture, its outline and every setting. Kept here so they survive turning the phone; they
@@ -188,6 +188,9 @@ class TraceViewModel : ViewModel() {
         private set
     var openPanel: Panel? by mutableStateOf(null)
         private set
+
+    /** Whether the bars at the top and bottom are on the screen: shown, and the picture unlocked. */
+    val controlsVisible get() = controlsShown && !locked
 
     private var loading: Job? = null
 

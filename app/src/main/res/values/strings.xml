@@ -25,7 +25,6 @@
     <!-- Bottom panel: buttons -->
     <string name="select_image">Select Image</string>
     <string name="opacity">Opacity</string>
-    <string name="zoom">Zoom and Camera</string>
     <string name="flashlight">Flashlight</string>
     <string name="lock_focus">Lock Focus</string>
     <string name="flip_and_rotate">Flip and Rotate</string>

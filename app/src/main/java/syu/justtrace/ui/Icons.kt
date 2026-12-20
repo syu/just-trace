@@ -104,17 +104,6 @@ internal val OpacityIcon: ImageVector by lazy {
     )
 }
 
-// Magnifying glass with a plus (Material "zoom in")
-internal val ZoomInIcon: ImageVector by lazy {
-    pathIcon(
-        "ZoomIn",
-        "M15.5 14h-.79l-.28-.27c.98-1.14 1.57-2.62 1.57-4.23 0-3.59-2.91-6.5-6.5-6.5S3 5.91 3 9.5" +
-            " 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5z" +
-            "M9.5 14C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" +
-            "M12 10h-2v2H9v-2H7V9h2V7h1v2h2v1z"
-    )
-}
-
 // Closed and open padlock (Material "lock" and "lock open")
 internal val LockedIcon: ImageVector by lazy {
     pathIcon(

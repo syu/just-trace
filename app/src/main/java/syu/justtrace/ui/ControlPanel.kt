@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
@@ -96,7 +97,7 @@ fun ControlPanel(
         }
 
         AnimatedVisibility(
-            visible = model.controlsShown && !model.locked,
+            visible = model.controlsVisible,
             enter = slideInVertically(initialOffsetY = { it }),
             exit = slideOutVertically(targetOffsetY = { it })
         ) {
@@ -109,7 +110,6 @@ fun ControlPanel(
                     .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
             ) {
                 OpacitySection(model, visible = model.openPanel == Panel.OPACITY)
-                ZoomSection(model, visible = model.openPanel == Panel.ZOOM)
                 OutlineSection(model, visible = model.openPanel == Panel.OUTLINE)
                 TurnSection(model, visible = model.openPanel == Panel.TURN, onFitToPaper)
                 ButtonRow(model, onOpenImage)
@@ -135,7 +135,6 @@ private fun ButtonRow(model: TraceViewModel, onOpenImage: () -> Unit) {
             onClick = onOpenImage
         )
         PanelButton(Panel.OPACITY, OpacityIcon, R.string.opacity)
-        PanelButton(Panel.ZOOM, ZoomInIcon, R.string.zoom)
         PanelButton(Panel.TURN, TransformIcon, R.string.flip_and_rotate)
         PanelButton(Panel.OUTLINE, OutlineIcon, R.string.outline)
         IconControl(
@@ -182,38 +181,65 @@ private fun ColumnScope.OpacitySection(model: TraceViewModel, visible: Boolean) 
     }
 }
 
+/**
+ * The bar along the top of the screen, with the camera's zoom, flashlight and focus lock, so they
+ * can be changed while the picture is fitted below. It comes and goes with the bottom panel, and
+ * swiping it up hides both.
+ */
+@Composable
+fun TopBar(model: TraceViewModel, modifier: Modifier = Modifier) {
+    AnimatedVisibility(
+        visible = model.controlsVisible,
+        enter = slideInVertically(initialOffsetY = { -it }),
+        exit = slideOutVertically(targetOffsetY = { -it }),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(PanelColor)
+                .onVerticalSwipe { up -> if (up) model.showControls(false) }
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+                )
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+        ) {
+            ZoomControl(model)
+        }
+    }
+}
+
 /** The zoom slider, with the flashlight and focus lock if the camera has them. */
 @Composable
-private fun ColumnScope.ZoomSection(model: TraceViewModel, visible: Boolean) {
+private fun ZoomControl(model: TraceViewModel) {
     val range = model.zoomRange
     val label = if (model.focusLocked) R.string.zoom_value_focus_locked else R.string.zoom_value
-    Section(visible, stringResource(label, model.zoomRatio)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Slider(
-                value = sliderForZoom(model.zoomRatio, range),
-                onValueChange = { model.zoomRatio = zoomForSlider(it, range) },
-                valueRange = zoomSliderPositions(range),
-                // Dragging from the left end must not count as the "back" gesture
-                modifier = Modifier
-                    .weight(1f)
-                    .systemGestureExclusion()
+    SectionLabel(stringResource(label, model.zoomRatio))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Slider(
+            value = sliderForZoom(model.zoomRatio, range),
+            onValueChange = { model.zoomRatio = zoomForSlider(it, range) },
+            valueRange = zoomSliderPositions(range),
+            // Dragging from the left end must not count as the "back" gesture
+            modifier = Modifier
+                .weight(1f)
+                .systemGestureExclusion()
+        )
+        if (model.camera.hasFlashlight) {
+            ToggleControl(
+                icon = FlashlightIcon,
+                description = stringResource(R.string.flashlight),
+                on = model.flashlight,
+                onToggle = { model.flashlight = it }
             )
-            if (model.camera.hasFlashlight) {
-                ToggleControl(
-                    icon = FlashlightIcon,
-                    description = stringResource(R.string.flashlight),
-                    on = model.flashlight,
-                    onToggle = { model.flashlight = it }
-                )
-            }
-            if (model.camera.canLockFocus) {
-                ToggleControl(
-                    icon = FocusLockIcon,
-                    description = stringResource(R.string.lock_focus),
-                    on = model.focusLocked,
-                    onToggle = { model.focusLocked = it }
-                )
-            }
+        }
+        if (model.camera.canLockFocus) {
+            ToggleControl(
+                icon = FocusLockIcon,
+                description = stringResource(R.string.lock_focus),
+                on = model.focusLocked,
+                onToggle = { model.focusLocked = it }
+            )
         }
     }
 }

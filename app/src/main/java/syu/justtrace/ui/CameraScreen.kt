@@ -129,6 +129,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
         )
 
         Column(modifier = Modifier.fillMaxSize()) {
+            TopBar(model)
             Box(
                 modifier = Modifier
                     .weight(1f)
