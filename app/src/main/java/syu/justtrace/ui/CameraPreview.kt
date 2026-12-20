@@ -158,7 +158,9 @@ data class CameraAbilities(
     val maxZoom: Float = 1f,
     val hasFlashlight: Boolean = false,
     val canHoldFocus: Boolean = false,
-    val canLockFocus: Boolean = false
+    val canLockFocus: Boolean = false,
+    /** The focal length at 1x as a share of the preview's long side; see [focalInView]. */
+    val focalShare: Float = TYPICAL_FOCAL_SHARE
 )
 
 private fun abilitiesOf(info: CameraInfo): CameraAbilities {
@@ -169,7 +171,8 @@ private fun abilitiesOf(info: CameraInfo): CameraAbilities {
         maxZoom = zoom?.maxZoomRatio ?: 1f,
         hasFlashlight = info.hasFlashUnit(),
         canHoldFocus = canHoldFocus,
-        canLockFocus = canHoldFocus || canFocusOnce(info)
+        canLockFocus = canHoldFocus || canFocusOnce(info),
+        focalShare = focalShareOf(info)
     )
 }
 
