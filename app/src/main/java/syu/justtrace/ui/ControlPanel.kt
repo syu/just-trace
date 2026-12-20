@@ -169,9 +169,9 @@ private fun UnlockButton(model: TraceViewModel, modifier: Modifier = Modifier) {
 }
 
 /**
- * The bar along the top of the screen, with the camera's zoom, flashlight and focus lock and the
- * picture's opacity, so they can be changed while the picture is fitted below. It comes and goes
- * with the bottom panel, and swiping it up hides both.
+ * The bar along the top of the screen, so a slider can be used while the panel below is open. It
+ * holds the picture's opacity while the Outline panel is open, and otherwise the camera's zoom,
+ * flashlight and focus lock. It comes and goes with the bottom panel, and swiping it up hides both.
  */
 @Composable
 fun TopBar(model: TraceViewModel, modifier: Modifier = Modifier) {
@@ -191,8 +191,7 @@ fun TopBar(model: TraceViewModel, modifier: Modifier = Modifier) {
                 )
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp)
         ) {
-            ZoomControl(model)
-            OpacityControl(model)
+            if (model.openPanel == Panel.OUTLINE) OpacityControl(model) else ZoomControl(model)
         }
     }
 }
