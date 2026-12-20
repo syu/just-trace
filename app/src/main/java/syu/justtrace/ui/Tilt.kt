@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
+import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.sin
@@ -17,11 +18,11 @@ import kotlin.math.sin
  * only move and enlarge the flat view, which the picture's own position and size take care of.)
  */
 
-/** The furthest the tilt slider goes, in degrees either way. */
+/** The steepest tilt drawn, in degrees, and so the furthest the tilt slider goes either way. */
 const val MAX_TILT = 40f
 
-// The horizon, where the far paper ends up, stays at least this many half view heights away from
-// the middle
+// The horizon, where the far paper ends up, stays at least this many times further from the middle
+// than the view reaches towards it
 private const val HORIZON_MARGIN = 1.25f
 
 /**
@@ -43,25 +44,52 @@ internal fun tiltMatrix(degrees: Float, focal: Float): Matrix {
 }
 
 /**
- * [degrees] of tilt, limited so that the horizon stays well beyond the edge of a view of [size]
- * whose focal length is [focal]. A wide lens at a steep tilt would otherwise show the horizon, and
- * the flat view behind it would have no place on the screen.
+ * How the camera is tilted away from looking straight down at the paper: by [degrees], towards
+ * [towards], the direction on the screen in which the paper is further away, in degrees clockwise
+ * from the top of the screen. A tilt in any direction is the forward tilt of [tiltMatrix] turned
+ * that way. [degrees] is never below 0: the opposite direction says that instead.
  */
-internal fun usableTilt(degrees: Float, focal: Float, size: Size): Float {
-    val steepest = Math.toDegrees(atan(focal / (size.height / 2 * HORIZON_MARGIN).toDouble()))
-    val limit = minOf(MAX_TILT, steepest.toFloat())
-    return degrees.coerceIn(-limit, limit)
+data class Slant(val degrees: Float = 0f, val towards: Float = 0f) {
+    companion object {
+        /** A tilt by [degrees] as in [tiltMatrix]: the top further away, or below 0 the bottom. */
+        fun forward(degrees: Float) = if (degrees < 0f) Slant(-degrees, 180f) else Slant(degrees)
+    }
+}
+
+/** Turns the flat view into the view of a camera with [slant], whose focal length is [focal]. */
+internal fun slantMatrix(slant: Slant, focal: Float): Matrix {
+    val forward = tiltMatrix(slant.degrees, focal)
+    if (slant.towards == 0f) return forward
+    // Turn the far side to the top, tilt forward, and turn back. A turn about the centre doesn't
+    // change the focal length, so this is what a camera tilted that way sees.
+    return forward.apply {
+        rotateZ(-slant.towards) // Done to a point before what the matrix already does
+        timesAssign(Matrix().apply { rotateZ(slant.towards) }) // And this after it
+    }
 }
 
 /**
- * What the camera tilt does to a view of [size], or null without a tilt: [tiltMatrix] for a camera
- * tilted by [degrees], with the focal length of a camera whose [focalShare] is as in
- * [focalInView], at [zoom]. The tilt is limited by [usableTilt].
+ * [slant], limited so that the horizon stays well beyond the edge of a view of [size] whose focal
+ * length is [focal]. A wide lens at a steep tilt would otherwise show the horizon, and the flat
+ * view behind it would have no place on the screen.
  */
-internal fun viewWarp(degrees: Float, focalShare: Float, size: Size, zoom: Float): Matrix? {
-    if (degrees == 0f) return null
+internal fun usableSlant(slant: Slant, focal: Float, size: Size): Slant {
+    // How far the view reaches from its centre towards the far side
+    val radians = Math.toRadians(slant.towards.toDouble())
+    val reach = size.width / 2 * abs(sin(radians)) + size.height / 2 * abs(cos(radians))
+    val steepest = Math.toDegrees(atan(focal / (reach * HORIZON_MARGIN)))
+    return slant.copy(degrees = minOf(slant.degrees, MAX_TILT, steepest.toFloat()))
+}
+
+/**
+ * What the camera's [slant] does to a view of [size], or null without a tilt: [slantMatrix] with
+ * the focal length of a camera whose [focalShare] is as in [focalInView], at [zoom]. The tilt is
+ * limited by [usableSlant].
+ */
+internal fun viewWarp(slant: Slant, focalShare: Float, size: Size, zoom: Float): Matrix? {
+    if (slant.degrees == 0f) return null
     val focal = focalInView(focalShare, size, zoom)
-    return tiltMatrix(usableTilt(degrees, focal, size), focal)
+    return slantMatrix(usableSlant(slant, focal, size), focal)
 }
 
 /**
@@ -76,7 +104,7 @@ internal fun flatViewOf(warp: Matrix, size: Size): (Offset) -> Offset {
 /**
  * The part of the flat view that [warp] shows on a view of [size], as its corners clockwise from
  * the top left. Anything drawn outside it is off the screen, or even behind the camera. The warp's
- * tilt must keep the horizon off the view, as [usableTilt] makes sure, or the corners are wrong.
+ * tilt must keep the horizon off the view, as [usableSlant] makes sure, or the corners are wrong.
  */
 internal fun shownPartOfFlatView(warp: Matrix, size: Size): List<Offset> {
     val flat = warp.inverse()

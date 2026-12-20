@@ -82,13 +82,13 @@ class TiltTest {
 
     @Test
     fun aModestTiltIsUsedAsItIs() {
-        assertEquals(15f, usableTilt(15f, S24_FOCAL, s24Screen), 0f)
-        assertEquals(-15f, usableTilt(-15f, S24_FOCAL, s24Screen), 0f)
+        assertEquals(Slant(15f), usableSlant(Slant(15f), S24_FOCAL, s24Screen))
+        assertEquals(Slant(15f, 180f), usableSlant(Slant(15f, 180f), S24_FOCAL, s24Screen))
     }
 
     @Test
     fun theTiltStaysWithinTheSlidersRange() {
-        assertEquals(MAX_TILT, usableTilt(70f, S24_FOCAL, s24Screen), 0f)
+        assertEquals(Slant(MAX_TILT, 30f), usableSlant(Slant(70f, 30f), S24_FOCAL, s24Screen))
     }
 
     @Test
@@ -96,9 +96,31 @@ class TiltTest {
         // The S24 at 0.6x: at 40 degrees the horizon would be 1107 px above the middle, inside
         // the screen's 1170
         val focal = S24_FOCAL * 0.6f
-        val tilt = usableTilt(40f, focal, s24Screen)
+        val tilt = usableSlant(Slant(40f), focal, s24Screen).degrees
         val horizon = focal / tan(Math.toRadians(tilt.toDouble()))
         assertEquals(1.25 * 1170, horizon, 1.0)
+    }
+
+    @Test
+    fun aSidewaysTiltOnlyNeedsTheHorizonBeyondTheSideOfTheScreen() {
+        // To the side the S24's screen reaches only 540 px, so 40 degrees is fine even at 0.6x
+        val focal = S24_FOCAL * 0.6f
+        assertEquals(40f, usableSlant(Slant(40f, 90f), focal, s24Screen).degrees, 0f)
+    }
+
+    @Test
+    fun aForwardSlantIsTheForwardTilt() {
+        val point = Offset(-300f, -500f)
+        assertMaps(tiltMatrix(TILT, FOCAL).map(point), slantMatrix(Slant.forward(TILT), FOCAL), point)
+        assertMaps(tiltMatrix(-TILT, FOCAL).map(point), slantMatrix(Slant.forward(-TILT), FOCAL), point)
+    }
+
+    @Test
+    fun aSlantToTheRightIsTheForwardTiltTurnedAQuarterClockwise() {
+        // What the forward tilt does to a point above the centre, a slant to the right does to
+        // the point as far to the right
+        val above = tilted.map(Offset(40f, -200f))
+        assertMaps(Offset(-above.y, above.x), slantMatrix(Slant(TILT, 90f), FOCAL), Offset(200f, 40f))
     }
 
     @Test
@@ -140,13 +162,13 @@ class TiltTest {
 
     @Test
     fun noTiltLeavesTheViewAlone() {
-        assertNull(viewWarp(0f, TYPICAL_FOCAL_SHARE, s24Screen, zoom = 1f))
+        assertNull(viewWarp(Slant(), TYPICAL_FOCAL_SHARE, s24Screen, zoom = 1f))
     }
 
     @Test
     fun theViewIsWarpedByTheTiltAtTheCamerasFocalLength() {
         val share = S24_FOCAL / s24Screen.height
-        val warp = viewWarp(15f, share, s24Screen, zoom = 1f)!!
+        val warp = viewWarp(Slant(15f), share, s24Screen, zoom = 1f)!!
         val point = Offset(-300f, -500f)
         assertMaps(tiltMatrix(15f, S24_FOCAL).map(point), warp, point)
     }
