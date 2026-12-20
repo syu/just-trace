@@ -102,13 +102,13 @@ class PlacementTest {
     }
 
     @Test
-    fun aPictureFittedToASheetFillsMostOfItAndLiesLikeIt() {
+    fun aPictureFittedToASheetFillsItAndLiesLikeIt() {
         val picture = Size(400f, 200f)
         val fit = 0.9f
         val placement = Placement(Offset(0.2f, 0.1f), zoom = 2f, quarterTurns = 1, twist = 30f, flipVertical = true)
         val fitted = placement.fittedTo(Size(800f, 600f), Offset(100f, -200f), 10f, screen, picture, fit)
-        // Turned upright, the 200 x 400 picture is limited by the sheet's 600 height: 1.35 times
-        assertEquals(1.35f, fitted.scaleOn(screen, picture, fit), 0.0001f)
+        // Turned upright, the 200 x 400 picture is limited by the sheet's 600 height: 1.5 times
+        assertEquals(1.5f, fitted.scaleOn(screen, picture, fit), 0.0001f)
         assertOffset(0.1f, -0.1f, fitted)
         // Mirrored once, the picture turns the other way than its twist
         assertEquals(-10f, fitted.twist, 0.0001f)

@@ -10,9 +10,6 @@ import kotlin.math.sin
 private const val MIN_ZOOM = 0.1f
 private const val MAX_ZOOM = 5f
 
-// A picture fitted to a sheet of paper covers this much of its width or height
-private const val SHEET_FILL = 0.9f
-
 /**
  * Where and how the picture is drawn over the camera. Only used while drawing, so changing it
  * never touches the picture itself.
@@ -86,13 +83,14 @@ data class Placement(
         fit * zoom * fitScale(screen, shownSize(picture))
 
     /**
-     * Filling most of a sheet of [sheet] size whose middle is at [centre] in the flat view of a
-     * [screen], turned like the sheet's [angle] in degrees clockwise. The picture keeps its quarter
-     * turns and mirroring, so a picture lying across lies across the sheet.
+     * Filling a sheet of [sheet] size, edge to edge across its width or its height, whose middle is
+     * at [centre] in the flat view of a [screen], turned like the sheet's [angle] in degrees
+     * clockwise. The picture keeps its shape, quarter turns and mirroring, so a picture lying
+     * across lies across the sheet.
      */
     fun fittedTo(sheet: Size, centre: Offset, angle: Float, screen: Size, picture: Size, fit: Float): Placement {
         val shown = shownSize(picture)
-        val newZoom = SHEET_FILL * fitScale(sheet, shown) / (fit * fitScale(screen, shown))
+        val newZoom = fitScale(sheet, shown) / (fit * fitScale(screen, shown))
         return copy(
             offset = Offset(centre.x / screen.width, centre.y / screen.height),
             zoom = newZoom.coerceIn(MIN_ZOOM, MAX_ZOOM),
