@@ -141,10 +141,11 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             ) {
                 if (!model.cameraWorks) CameraProblem(Modifier.align(Alignment.Center))
                 if (model.showsHint) {
-                    // Dark behind it, or it can't be read over white paper
+                    // Dark behind it, or it can't be read over white paper. At the bottom, as the
+                    // instructions' title is just below the top bar.
                     PrivacyPolicyLink(
                         Modifier
-                            .align(Alignment.TopEnd)
+                            .align(Alignment.BottomEnd)
                             .background(TextBackdrop, CircleShape)
                     )
                 }

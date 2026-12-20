@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The parts of the bottom panel that open above its buttons, one at a time. */
-enum class Panel { OPACITY, TURN, OUTLINE }
+enum class Panel { TURN, OUTLINE }
 
 /**
  * The picture, its outline and every setting. Kept here so they survive turning the phone; they
@@ -219,7 +219,6 @@ class TraceViewModel : ViewModel() {
             placement = Placement()
             undoSteps.clear()
             locked = false
-            openPanel = Panel.OPACITY
             paperFitPending = true
         }
     }

@@ -109,7 +109,6 @@ fun ControlPanel(
                     .windowInsetsPadding(panelInsets)
                     .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
             ) {
-                OpacitySection(model, visible = model.openPanel == Panel.OPACITY)
                 OutlineSection(model, visible = model.openPanel == Panel.OUTLINE)
                 TurnSection(model, visible = model.openPanel == Panel.TURN, onFitToPaper)
                 ButtonRow(model, onOpenImage)
@@ -134,7 +133,6 @@ private fun ButtonRow(model: TraceViewModel, onOpenImage: () -> Unit) {
             description = stringResource(R.string.select_image),
             onClick = onOpenImage
         )
-        PanelButton(Panel.OPACITY, OpacityIcon, R.string.opacity)
         PanelButton(Panel.TURN, TransformIcon, R.string.flip_and_rotate)
         PanelButton(Panel.OUTLINE, OutlineIcon, R.string.outline)
         IconControl(
@@ -170,21 +168,10 @@ private fun UnlockButton(model: TraceViewModel, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun ColumnScope.OpacitySection(model: TraceViewModel, visible: Boolean) {
-    Section(visible, stringResource(R.string.opacity_value, (model.opacity * 100).toInt())) {
-        Slider(
-            value = model.opacity,
-            onValueChange = { model.opacity = it },
-            modifier = Modifier.systemGestureExclusion()
-        )
-    }
-}
-
 /**
- * The bar along the top of the screen, with the camera's zoom, flashlight and focus lock, so they
- * can be changed while the picture is fitted below. It comes and goes with the bottom panel, and
- * swiping it up hides both.
+ * The bar along the top of the screen, with the camera's zoom, flashlight and focus lock and the
+ * picture's opacity, so they can be changed while the picture is fitted below. It comes and goes
+ * with the bottom panel, and swiping it up hides both.
  */
 @Composable
 fun TopBar(model: TraceViewModel, modifier: Modifier = Modifier) {
@@ -205,8 +192,19 @@ fun TopBar(model: TraceViewModel, modifier: Modifier = Modifier) {
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp)
         ) {
             ZoomControl(model)
+            OpacityControl(model)
         }
     }
+}
+
+@Composable
+private fun OpacityControl(model: TraceViewModel) {
+    SectionLabel(stringResource(R.string.opacity_value, (model.opacity * 100).toInt()))
+    Slider(
+        value = model.opacity,
+        onValueChange = { model.opacity = it },
+        modifier = Modifier.systemGestureExclusion()
+    )
 }
 
 /** The zoom slider, with the flashlight and focus lock if the camera has them. */
