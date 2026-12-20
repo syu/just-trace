@@ -1,5 +1,6 @@
 package syu.justtrace.ui
 
+import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -53,5 +54,34 @@ class TraceViewModelTest {
         assertTrue(model.autoTilt)
         assertEquals(Slant(), model.slant)
         assertTrue(model.measuresTilt)
+    }
+
+    @Test
+    fun undoBringsBackEachPlaceInTurn() {
+        model.changePlacement { it.turnedBy(1) }
+        model.changePlacement { it.copy(offset = Offset(0.1f, 0f)) }
+        model.undo()
+        assertEquals(Placement(quarterTurns = 1), model.placement)
+        model.undo()
+        assertEquals(Placement(), model.placement)
+        assertFalse(model.canUndo)
+    }
+
+    @Test
+    fun aWholeDragIsUndoneAtOnce() {
+        model.changePlacement { it.copy(offset = Offset(0.1f, 0f)) }
+        model.changePlacement(undoable = false) { it.copy(offset = Offset(0.2f, 0f)) }
+        model.changePlacement(undoable = false) { it.copy(offset = Offset(0.3f, 0f)) }
+        model.undo()
+        assertEquals(Placement(), model.placement)
+    }
+
+    @Test
+    fun aLockedPictureIsNotUndone() {
+        model.changePlacement { it.turnedBy(1) }
+        model.locked = true
+        assertFalse(model.canUndo)
+        model.undo()
+        assertEquals(Placement(quarterTurns = 1), model.placement)
     }
 }

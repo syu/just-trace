@@ -134,6 +134,12 @@ private fun ButtonRow(model: TraceViewModel, onOpenImage: () -> Unit) {
         PanelButton(Panel.ZOOM, ZoomInIcon, R.string.zoom)
         PanelButton(Panel.TURN, TransformIcon, R.string.flip_and_rotate)
         PanelButton(Panel.OUTLINE, OutlineIcon, R.string.outline)
+        IconControl(
+            icon = UndoIcon,
+            description = stringResource(R.string.undo),
+            enabled = model.canUndo,
+            onClick = model::undo
+        )
         ToggleControl(
             icon = if (model.locked) LockedIcon else UnlockedIcon,
             description = stringResource(R.string.lock_picture),
@@ -243,36 +249,36 @@ private fun ColumnScope.TurnSection(model: TraceViewModel, visible: Boolean, onF
                 icon = FlipIcon,
                 description = stringResource(R.string.flip_horizontally),
                 on = flipHorizontal,
-                onToggle = { model.placement = model.placement.copy(flipHorizontal = it) }
+                onToggle = { model.changePlacement { p -> p.copy(flipHorizontal = it) } }
             )
             ToggleControl(
                 icon = FlipIcon,
                 description = stringResource(R.string.flip_vertically),
                 on = flipVertical,
-                onToggle = { model.placement = model.placement.copy(flipVertical = it) },
+                onToggle = { model.changePlacement { p -> p.copy(flipVertical = it) } },
                 iconRotation = 90f
             )
             IconControl(
                 icon = RotateLeftIcon,
                 description = stringResource(R.string.rotate_left),
-                onClick = { model.placement = model.placement.turnedBy(-1) }
+                onClick = { model.changePlacement { it.turnedBy(-1) } }
             )
             IconControl(
                 icon = RotateRightIcon,
                 description = stringResource(R.string.rotate_right),
-                onClick = { model.placement = model.placement.turnedBy(1) }
+                onClick = { model.changePlacement { it.turnedBy(1) } }
             )
             IconControl(
                 icon = CenterIcon,
                 description = stringResource(R.string.reset_position_and_size),
                 enabled = moved,
-                onClick = { model.placement = model.placement.centred() }
+                onClick = { model.changePlacement(change = Placement::centred) }
             )
             IconControl(
                 icon = RefreshIcon,
                 description = stringResource(R.string.reset_flip_and_rotation),
                 enabled = turned,
-                onClick = { model.placement = model.placement.unturned() }
+                onClick = { model.changePlacement(change = Placement::unturned) }
             )
         }
         TiltSlider(model, onFitToPaper)

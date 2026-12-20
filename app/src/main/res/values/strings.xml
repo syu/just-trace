@@ -30,6 +30,7 @@
     <string name="lock_focus">Lock Focus</string>
     <string name="flip_and_rotate">Flip and Rotate</string>
     <string name="outline">Outline</string>
+    <string name="undo">Undo</string>
     <string name="lock_picture">Lock Picture</string>
     <string name="flip_horizontally">Flip Horizontally</string>
     <string name="flip_vertically">Flip Vertically</string>

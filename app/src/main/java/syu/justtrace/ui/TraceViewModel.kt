@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -45,7 +46,41 @@ class TraceViewModel : ViewModel() {
     val fit get() = picture?.fit ?: PICTURE_FIT
 
     var opacity by mutableStateOf(HINT_OPACITY)
+
+    /** Where the picture is; [changePlacement] changes it. */
     var placement by mutableStateOf(Placement())
+        private set
+
+    /** What [undo] brings back, the latest last. */
+    private val undoSteps = mutableStateListOf<UndoStep>()
+
+    /** Whether [undo] has anything to bring back. */
+    val canUndo get() = undoSteps.isNotEmpty() && !locked
+
+    /**
+     * Changes where the picture is. Unless [undoable] is false, as for the later movements of a
+     * drag that is undone as a whole, [undo] can bring back where it was.
+     */
+    fun changePlacement(undoable: Boolean = true, change: (Placement) -> Placement) {
+        if (undoable) rememberForUndo()
+        placement = change(placement)
+    }
+
+    /** Brings back the picture's place, and the tilt Paper changed, before the latest change. */
+    fun undo() {
+        if (locked) return
+        val step = undoSteps.removeLastOrNull() ?: return
+        placement = step.placement
+        step.tilt?.let { (source, slant) ->
+            tiltSource = source
+            manualSlant = slant
+        }
+    }
+
+    private fun rememberForUndo(withTilt: Boolean = false) {
+        if (undoSteps.size == MAX_UNDO_STEPS) undoSteps.removeAt(0)
+        undoSteps += UndoStep(placement, if (withTilt) tiltSource to manualSlant else null)
+    }
 
     /**
      * What sets the camera's tilt. Like the tilt itself, this comes from how the phone stands, so
@@ -101,9 +136,10 @@ class TraceViewModel : ViewModel() {
      */
     internal fun fitToPaper(sheet: SheetFit) {
         if (locked) return
+        val image = shownImage ?: return
+        rememberForUndo(withTilt = true)
         tiltSource = TiltSource.PAPER
         manualSlant = sheet.slant
-        val image = shownImage ?: return
         val picture = Size(image.width.toFloat(), image.height.toFloat())
         placement = placement.fittedTo(sheet.size, sheet.centre, sheet.angle, sheet.view, picture, fit)
     }
@@ -169,6 +205,7 @@ class TraceViewModel : ViewModel() {
             picture = Picture(loaded)
             outlineLevel = null
             placement = Placement()
+            undoSteps.clear()
             locked = false
             openPanel = Panel.OPACITY
             paperFitPending = true
@@ -217,6 +254,12 @@ class TraceViewModel : ViewModel() {
 }
 
 private enum class TiltSource { SENSOR, HAND, PAPER }
+
+/** The picture's place before a change, and the camera's tilt if the change set it. */
+private class UndoStep(val placement: Placement, val tilt: Pair<TiltSource, Slant>?)
+
+// Older changes than this many can't be undone
+private const val MAX_UNDO_STEPS = 100
 
 /** An opened picture with what is worked out from it: its edges, and the outline last drawn. */
 private class Picture(

@@ -178,3 +178,12 @@ internal val RefreshIcon: ImageVector by lazy {
             "c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"
     )
 }
+
+// Arrow turning back to the left (Material "undo")
+internal val UndoIcon: ImageVector by lazy {
+    pathIcon(
+        "Undo",
+        "M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88" +
+            "3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"
+    )
+}

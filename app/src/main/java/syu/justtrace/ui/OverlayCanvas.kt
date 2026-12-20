@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Shader
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -28,7 +30,8 @@ import android.graphics.Matrix as AndroidMatrix
  * outline recomputation). Only the part of the picture on the screen is drawn, so nothing reaches
  * behind a tilted camera. At its normal size the image fills the [fit] part of the screen's width
  * or height. [opacity], [placement] and [warp] are only read while drawing, so dragging redraws
- * the canvas and nothing else. While [locked], touches don't change anything.
+ * the canvas and nothing else. While [locked], touches don't change anything. A gesture's first
+ * change of the placement is undoable, and the rest of that gesture is not, so it is undone whole.
  */
 @Composable
 fun OverlayCanvas(
@@ -38,7 +41,7 @@ fun OverlayCanvas(
     placement: () -> Placement,
     warp: (Size) -> Matrix?,
     locked: Boolean,
-    onPlacementChange: (change: (Placement) -> Placement) -> Unit,
+    onPlacementChange: (undoable: Boolean, change: (Placement) -> Placement) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val shader = remember(bitmap) {
@@ -46,10 +49,18 @@ fun OverlayCanvas(
     }
     val brush = remember(shader) { shader?.let(::ShaderBrush) }
     val pictureMatrix = remember { AndroidMatrix() }
+    // Whether the fingers now on the screen have moved the picture yet
+    val gesture = remember { GestureStart() }
 
     Canvas(
         modifier = modifier
             .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    gesture.moved = false
+                }
+            }
             .pointerInput(locked) {
                 if (locked) return@pointerInput
                 // One finger drags; two also resize and turn. The lock keeps a plain pinch from
@@ -60,7 +71,9 @@ fun OverlayCanvas(
                     val flat = warp(screen)?.let { flatViewOf(it, screen) } ?: { point: Offset -> point }
                     val from = flat(centroid)
                     val to = flat(centroid + pan)
-                    onPlacementChange { it.followingFingers(from, to - from, zoom, rotation, screen) }
+                    val first = !gesture.moved
+                    gesture.moved = true
+                    onPlacementChange(first) { it.followingFingers(from, to - from, zoom, rotation, screen) }
                 }
             }
     ) {
@@ -91,4 +104,8 @@ fun OverlayCanvas(
             drawPath(polygonPath(shown), brush, alpha = opacity())
         }
     }
+}
+
+private class GestureStart {
+    var moved = false
 }

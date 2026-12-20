@@ -122,7 +122,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             placement = { model.placement },
             warp = { size -> viewWarp(model.slant, model.camera.focalShare, size, shownZoom.value) },
             locked = model.locked,
-            onPlacementChange = { change -> model.placement = change(model.placement) },
+            onPlacementChange = model::changePlacement,
             modifier = Modifier
                 .fillMaxSize()
                 .semantics { if (hintText != null) contentDescription = hintText }

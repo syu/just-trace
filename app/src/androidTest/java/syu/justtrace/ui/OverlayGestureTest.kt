@@ -37,8 +37,9 @@ class OverlayGestureTest {
                 fit = 0.6f,
                 opacity = { 1f },
                 placement = { placement },
+                warp = { null },
                 locked = locked,
-                onPlacementChange = { change -> placement = change(placement) },
+                onPlacementChange = { _, change -> placement = change(placement) },
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("picture")
