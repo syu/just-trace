@@ -149,7 +149,8 @@ private fun Matrix.inverse() = Matrix().also {
     it.invert()
 }
 
-private fun cross(a: Offset, b: Offset) = a.x * b.y - a.y * b.x
+/** The cross product of [a] and [b]: positive if [b] turns clockwise from [a] on a screen. */
+internal fun cross(a: Offset, b: Offset) = a.x * b.y - a.y * b.x
 
 /** A closed outline through [points], in order. */
 internal fun polygonPath(points: List<Offset>) = Path().apply {

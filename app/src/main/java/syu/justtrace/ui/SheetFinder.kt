@@ -1,0 +1,360 @@
+package syu.justtrace.ui
+
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+
+/*
+ * Finds a sheet of paper in a camera frame: a light four-sided shape on a darker desk. The frame
+ * is small and grey (about 320 pixels on its long side), so this is quick enough for one tap.
+ *
+ * The desk is what darkness reaches from the frame's edges; everything it can't reach is paper,
+ * with any lines drawn on it. Thin lines don't let the desk through, so a sheet that is partly
+ * traced is still found whole. The sheet must be lighter than the desk, and wholly in view.
+ */
+
+// The sheet and the desk must differ by this much brightness on average, of 255
+private const val MIN_CONTRAST = 40
+
+// The sheet must cover at least this share of the frame
+private const val MIN_AREA_SHARE = 0.03f
+
+// How closely the region must fill its four corners, and its outline match them
+private const val MIN_FILL = 0.9f
+private const val MIN_HULL_MATCH = 0.93f
+
+// Each corner's angle must lie within 55 degrees of a right angle: its cosine at most sin(55)
+private const val MAX_CORNER_COSINE = 0.82f
+
+// Along each side, points closer than this to a corner, as a share of the side, are left out of
+// the line fitted to it, and so are points further than this share of the frame from the side
+private const val SIDE_END = 0.12f
+private const val SIDE_DISTANCE = 0.008f
+
+// A fitted corner further than this share of the frame from the rough one is not trusted
+private const val MAX_CORNER_SHIFT = 0.012f
+
+/** A grey picture of [width] x [height] brightness values from 0 to 255, row by row. */
+internal class GreyImage(val width: Int, val height: Int, val pixels: IntArray) {
+    init {
+        require(pixels.size == width * height)
+    }
+}
+
+/** What looking for a sheet gave. */
+internal sealed interface SheetSearch {
+    /** The sheet's corners, clockwise from the top left, in the image's pixels. */
+    class Found(val corners: List<Offset>) : SheetSearch
+
+    /** Nothing stands out from the desk. */
+    data object NoSheet : SheetSearch
+
+    /** The sheet reaches the image's edge, so part of it may be out of view. */
+    data object CutOff : SheetSearch
+
+    /** Something stands out, but it doesn't look like a sheet. */
+    data object NotFourSided : SheetSearch
+}
+
+/**
+ * Looks for the sheet of paper in [image], which is upright as seen on the screen. Corners are
+ * in its pixels, with a pixel's top left corner at whole numbers. The sheet is the shape at the
+ * middle of the image, or the largest one if nothing is at the middle.
+ */
+internal fun findSheet(image: GreyImage): SheetSearch {
+    val threshold = brightnessThreshold(image) ?: return SheetSearch.NoSheet
+    val region = sheetRegion(image, threshold) ?: return SheetSearch.NoSheet
+    if (region.touchesEdge) return SheetSearch.CutOff
+
+    val outline = region.outline()
+    val hull = convexHull(outline)
+    if (hull.size < 4) return SheetSearch.NotFourSided
+    val rough = largestQuadrilateral(hull)
+    val roughArea = polygonArea(rough)
+    if (roughArea < polygonArea(hull) * MIN_HULL_MATCH || region.size < roughArea * MIN_FILL) {
+        return SheetSearch.NotFourSided
+    }
+
+    val scale = maxOf(image.width, image.height).toFloat()
+    val corners = refineCorners(rough, outline, scale)
+    if (!hasSquarishCorners(corners)) return SheetSearch.NotFourSided
+    // The hull goes clockwise on the screen, and the corners keep its order
+    val first = corners.indices.minBy { corners[it].x + corners[it].y }
+    return SheetSearch.Found(List(4) { corners[(first + it) % 4] })
+}
+
+/**
+ * The brightness that best splits [image] into light and dark (Otsu's method), or null if the two
+ * parts differ too little for a sheet to stand out.
+ */
+private fun brightnessThreshold(image: GreyImage): Int? {
+    val histogram = IntArray(256)
+    for (value in image.pixels) histogram[value]++
+    val total = image.pixels.size.toDouble()
+    val sum = histogram.indices.sumOf { it.toDouble() * histogram[it] }
+
+    var darkCount = 0.0
+    var darkSum = 0.0
+    var best = -1.0
+    var threshold = 0
+    var contrast = 0.0
+    for (t in 0 until 255) {
+        darkCount += histogram[t]
+        darkSum += t.toDouble() * histogram[t]
+        val lightCount = total - darkCount
+        if (darkCount == 0.0 || lightCount == 0.0) continue
+        val darkMean = darkSum / darkCount
+        val lightMean = (sum - darkSum) / lightCount
+        val between = darkCount * lightCount * (lightMean - darkMean) * (lightMean - darkMean)
+        if (between > best) {
+            best = between
+            threshold = t
+            contrast = lightMean - darkMean
+        }
+    }
+    return threshold.takeIf { contrast >= MIN_CONTRAST }
+}
+
+/** The pixels of a [width] x [height] image that carry [label] in [labels]. */
+private class Region(
+    val width: Int,
+    val height: Int,
+    val labels: IntArray,
+    val label: Int,
+    val size: Int,
+    val touchesEdge: Boolean
+) {
+    /**
+     * Points on the region's edge: the outer side of the first and last pixel of each row and
+     * column. The sides of the sheet are well covered by them, whichever way it lies.
+     */
+    fun outline(): List<Offset> {
+        val points = ArrayList<Offset>()
+        val firstInColumn = IntArray(width) { -1 }
+        val lastInColumn = IntArray(width) { -1 }
+        for (y in 0 until height) {
+            var first = -1
+            var last = -1
+            for (x in 0 until width) {
+                if (labels[y * width + x] != label) continue
+                if (first < 0) first = x
+                last = x
+                if (firstInColumn[x] < 0) firstInColumn[x] = y
+                lastInColumn[x] = y
+            }
+            if (first < 0) continue
+            points.add(Offset(first.toFloat(), y + 0.5f))
+            points.add(Offset(last + 1f, y + 0.5f))
+        }
+        for (x in 0 until width) {
+            if (firstInColumn[x] < 0) continue
+            points.add(Offset(x + 0.5f, firstInColumn[x].toFloat()))
+            points.add(Offset(x + 0.5f, lastInColumn[x] + 1f))
+        }
+        return points
+    }
+}
+
+/**
+ * The part of [image] that isn't desk most likely to be the sheet: the one at the middle of the
+ * image, or else the largest. Pixels no brighter than [threshold] are dark. Null if there is none
+ * big enough.
+ */
+private fun sheetRegion(image: GreyImage, threshold: Int): Region? {
+    val w = image.width
+    val h = image.height
+    val dark = BooleanArray(w * h) { image.pixels[it] <= threshold }
+    val queue = IntArray(w * h)
+    fun atEdge(i: Int) = i % w == 0 || i / w == 0 || i % w == w - 1 || i / w == h - 1
+
+    // The desk: dark pixels whose neighbours are all dark too, reached from the frame's edges,
+    // so that thin pencil lines don't let it in; then the dark pixels next to those
+    fun widelyDark(i: Int): Boolean {
+        if (!dark[i]) return false
+        var all = true
+        forNeighbours(i, w, h) { if (!dark[it]) all = false }
+        return all
+    }
+    val desk = BooleanArray(w * h)
+    var tail = 0
+    for (i in 0 until w * h) {
+        if (atEdge(i) && widelyDark(i)) {
+            desk[i] = true
+            queue[tail++] = i
+        }
+    }
+    var head = 0
+    while (head < tail) {
+        forNeighbours(queue[head++], w, h) { next ->
+            if (!desk[next] && widelyDark(next)) {
+                desk[next] = true
+                queue[tail++] = next
+            }
+        }
+    }
+    val wideDesk = desk.copyOf()
+    for (i in 0 until w * h) {
+        if (dark[i] && !desk[i]) forNeighbours(i, w, h) { if (wideDesk[it]) desk[i] = true }
+    }
+
+    // Everything else, in connected parts
+    val labels = IntArray(w * h)
+    val sizes = mutableListOf(0)
+    val touchesEdge = mutableListOf(false)
+    for (start in 0 until w * h) {
+        if (desk[start] || labels[start] != 0) continue
+        val label = sizes.size
+        var touches = false
+        head = 0
+        tail = 0
+        queue[tail++] = start
+        labels[start] = label
+        while (head < tail) {
+            val at = queue[head++]
+            if (atEdge(at)) touches = true
+            forNeighbours(at, w, h) { next ->
+                if (!desk[next] && labels[next] == 0) {
+                    labels[next] = label
+                    queue[tail++] = next
+                }
+            }
+        }
+        sizes.add(tail)
+        touchesEdge.add(touches)
+    }
+
+    val minSize = w * h * MIN_AREA_SHARE
+    val atMiddle = labels[h / 2 * w + w / 2]
+    val chosen = atMiddle.takeIf { it > 0 && sizes[it] >= minSize }
+        ?: sizes.indices.drop(1).maxByOrNull { sizes[it] }?.takeIf { sizes[it] >= minSize }
+        ?: return null
+    return Region(w, h, labels, chosen, sizes[chosen], touchesEdge[chosen])
+}
+
+// Calls [action] with each of the four pixels next to pixel [i] of a [w] x [h] image
+private inline fun forNeighbours(i: Int, w: Int, h: Int, action: (Int) -> Unit) {
+    val x = i % w
+    val y = i / w
+    if (x > 0) action(i - 1)
+    if (x < w - 1) action(i + 1)
+    if (y > 0) action(i - w)
+    if (y < h - 1) action(i + w)
+}
+
+/** The convex hull of [points], counter-clockwise as the numbers go (clockwise on a screen). */
+private fun convexHull(points: List<Offset>): List<Offset> {
+    val sorted = points.distinct().sortedWith(compareBy({ it.x }, { it.y }))
+    if (sorted.size < 3) return sorted
+    val hull = ArrayList<Offset>()
+    for (pass in 0..1) {
+        val start = hull.size
+        for (p in if (pass == 0) sorted else sorted.asReversed()) {
+            while (hull.size >= start + 2 && turn(hull[hull.size - 2], hull.last(), p) <= 0f) {
+                hull.removeAt(hull.size - 1)
+            }
+            hull.add(p)
+        }
+        hull.removeAt(hull.size - 1)
+    }
+    return hull
+}
+
+/** Four of the [hull]'s points, in its order, that enclose as much of it as they can. */
+private fun largestQuadrilateral(hull: List<Offset>): List<Offset> {
+    // Start from the two points furthest apart
+    var a = 0
+    var c = 1
+    for (i in hull.indices) for (j in i + 1 until hull.size) {
+        if ((hull[i] - hull[j]).getDistanceSquared() > (hull[a] - hull[c]).getDistanceSquared()) {
+            a = i
+            c = j
+        }
+    }
+    // Then put each corner wherever, between its neighbours, it encloses the most: first the two
+    // between those points, then again all four
+    val picked = intArrayOf(a, a, c, c)
+    repeat(3) {
+        for (k in intArrayOf(1, 3, 0, 2)) {
+            val before = picked[(k + 3) % 4]
+            val after = picked[(k + 1) % 4]
+            var i = (before + 1) % hull.size
+            var best = picked[k]
+            var bestArea = -1f
+            while (i != after) {
+                val enclosed = abs(turn(hull[before], hull[after], hull[i]))
+                if (enclosed > bestArea) {
+                    bestArea = enclosed
+                    best = i
+                }
+                i = (i + 1) % hull.size
+            }
+            picked[k] = best
+        }
+    }
+    return picked.map { hull[it] }
+}
+
+/**
+ * Sharper [corners]: a straight line is fitted to the [outline] points along each side, and the
+ * corners are where those lines meet. Where that goes wrong, the rough corner stays. Distances
+ * are shares of [scale], the image's long side.
+ */
+private fun refineCorners(corners: List<Offset>, outline: List<Offset>, scale: Float): List<Offset> {
+    val lines = corners.indices.map { i ->
+        val from = corners[i]
+        val along = corners[(i + 1) % 4] - from
+        val length = along.getDistance()
+        val direction = along / length
+        val near = outline.filter {
+            val t = ((it - from).x * direction.x + (it - from).y * direction.y) / length
+            t in SIDE_END..(1 - SIDE_END) && abs(cross(direction, it - from)) <= SIDE_DISTANCE * scale
+        }
+        fitLine(near) ?: Line(from, direction)
+    }
+    return corners.indices.map { i ->
+        val met = lines[(i + 3) % 4].meet(lines[i])
+        if (met != null && (met - corners[i]).getDistance() <= MAX_CORNER_SHIFT * scale) met else corners[i]
+    }
+}
+
+/** A straight line through [point] along the unit vector [direction]. */
+private class Line(val point: Offset, val direction: Offset) {
+    fun meet(other: Line): Offset? {
+        val denominator = cross(direction, other.direction)
+        if (abs(denominator) < 1e-6f) return null
+        return point + direction * (cross(other.point - point, other.direction) / denominator)
+    }
+}
+
+/** The line closest to all of [points], or null for too few. */
+private fun fitLine(points: List<Offset>): Line? {
+    if (points.size < 5) return null
+    val mean = points.reduce { sum, p -> sum + p } / points.size.toFloat()
+    var xx = 0.0
+    var xy = 0.0
+    var yy = 0.0
+    for (p in points) {
+        val d = p - mean
+        xx += d.x * d.x
+        xy += d.x * d.y
+        yy += d.y * d.y
+    }
+    // The direction in which the points spread most
+    val angle = 0.5 * atan2(2 * xy, xx - yy)
+    return Line(mean, Offset(cos(angle).toFloat(), sin(angle).toFloat()))
+}
+
+private fun hasSquarishCorners(corners: List<Offset>): Boolean = corners.indices.all { i ->
+    val a = corners[(i + 3) % 4] - corners[i]
+    val b = corners[(i + 1) % 4] - corners[i]
+    abs(a.x * b.x + a.y * b.y) <= MAX_CORNER_COSINE * a.getDistance() * b.getDistance()
+}
+
+// Which side of the line from [a] to [b] the point [c] is on, times twice the triangle's area
+private fun turn(a: Offset, b: Offset, c: Offset) = cross(b - a, c - a)
+
+/** The area of the polygon with these [corners], in either order. */
+internal fun polygonArea(corners: List<Offset>): Float =
+    abs(corners.indices.sumOf { cross(corners[it], corners[(it + 1) % corners.size]).toDouble() }).toFloat() / 2
