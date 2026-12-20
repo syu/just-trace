@@ -3,6 +3,7 @@ package syu.justtrace.ui
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -12,14 +13,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -30,13 +35,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import syu.justtrace.R
 
@@ -78,16 +89,24 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
     // While the paper is looked for, the button that started it waits
     var lookingForPaper by remember { mutableStateOf(false) }
+    // Why the sheet wasn't found, shown for a while under the top bar
+    var paperMessage by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(paperMessage) {
+        if (paperMessage != null) {
+            delay(PAPER_MESSAGE_MILLIS)
+            paperMessage = null
+        }
+    }
     // A tap on Paper says why the sheet wasn't found. A new picture is fitted only if a sheet is
     // in view, without a word otherwise, once the camera is back from the picture picker.
     fun fitToPaper(newPicture: Boolean = false) {
         lookingForPaper = true
+        paperMessage = null
         scope.launch {
             val wait = if (newPicture) CAMERA_START_MILLIS else 0L
             when (val look = lookForPaper(frames, model.camera.focalShare, wait)) {
                 is PaperLook.Seen -> model.fitToPaper(look.sheet)
-                is PaperLook.Unseen ->
-                    if (!newPicture) Toast.makeText(context, look.message, Toast.LENGTH_LONG).show()
+                is PaperLook.Unseen -> if (!newPicture) paperMessage = look.message
             }
         }.invokeOnCompletion { lookingForPaper = false }
     }
@@ -135,12 +154,21 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    // Below the top bar the status bar is out of the way already
+                    .then(
+                        if (model.controlsVisible) {
+                            Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        } else {
+                            Modifier
+                        }
+                    )
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
                     )
                     .padding(horizontal = 24.dp, vertical = 8.dp)
             ) {
                 if (!model.cameraWorks) CameraProblem(Modifier.align(Alignment.Center))
+                paperMessage?.let { PaperMessage(it, Modifier.align(Alignment.TopCenter)) }
                 if (model.showsHint) {
                     // Dark behind it, or it can't be read over white paper. At the bottom, as the
                     // instructions' title is just below the top bar.
@@ -162,6 +190,25 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
 
 // How long a new picture waits for the camera to show a frame before it is fitted to the paper
 private const val CAMERA_START_MILLIS = 3000L
+
+// As long as a long toast
+private const val PAPER_MESSAGE_MILLIS = 3500L
+
+/** Says why Paper found no sheet, near the top, clear of the buttons that may be needed next. */
+@Composable
+private fun PaperMessage(@StringRes message: Int, modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(message),
+        style = MaterialTheme.typography.bodyMedium,
+        color = Color.White,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .widthIn(max = 340.dp)
+            .background(TextBackdrop, RoundedCornerShape(20.dp))
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    )
+}
 
 /** Stops the screen from turning off while this is shown. */
 @Composable
