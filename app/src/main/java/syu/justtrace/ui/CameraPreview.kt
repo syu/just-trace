@@ -1,6 +1,7 @@
 package syu.justtrace.ui
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.util.Log
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
@@ -46,6 +47,7 @@ fun CameraPreview(
     flashlight: Boolean,
     focusLocked: Boolean,
     modifier: Modifier = Modifier,
+    frames: PreviewFrames? = null,
     onCameraReady: (CameraAbilities) -> Unit = {},
     onWorkingChange: (working: Boolean) -> Unit = {}
 ) {
@@ -91,6 +93,11 @@ fun CameraPreview(
     }
 
     fun split() = splitZoom(zoom(), abilities.minZoom, abilities.maxZoom)
+
+    DisposableEffect(frames) {
+        frames?.source = { previewView.bitmap?.let { PreviewFrame(it, split().previewScale, zoom()) } }
+        onDispose { frames?.source = null }
+    }
 
     // Null while the camera is closed, so every setting is applied again when it opens
     val control = remember(camera, isOpen) { camera?.cameraControl?.takeIf { isOpen } }
@@ -141,6 +148,20 @@ fun CameraPreview(
         )
     }
 }
+
+/** Gives the frame the camera preview shows. */
+class PreviewFrames {
+    internal var source: (() -> PreviewFrame?)? = null
+
+    /** The frame shown now, or null if there is none. Only on the main thread. */
+    internal fun grab(): PreviewFrame? = source?.invoke()
+}
+
+/**
+ * A frame of the camera preview at [zoom], as large as the view, before the preview is enlarged
+ * by [previewScale] about its middle for zoom the camera can't do itself.
+ */
+internal class PreviewFrame(val bitmap: Bitmap, val previewScale: Float, val zoom: Float)
 
 // Long enough for a slow camera to open before the next try
 private const val RECONNECT_MILLIS = 4000L

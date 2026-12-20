@@ -23,6 +23,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -32,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import syu.justtrace.R
 
 /** The main screen: the camera, the picture over it and the controls. */
@@ -68,6 +74,20 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
 
     SlantSensor(enabled = model.measuresTilt, onSlant = model::tiltMeasured)
 
+    val frames = remember { PreviewFrames() }
+    val scope = rememberCoroutineScope()
+    // While the paper is looked for, the button that started it waits
+    var lookingForPaper by remember { mutableStateOf(false) }
+    fun fitToPaper() {
+        lookingForPaper = true
+        scope.launch {
+            when (val look = lookForPaper(frames, model.camera.focalShare)) {
+                is PaperLook.Seen -> model.fitToPaper(look.sheet)
+                is PaperLook.Unseen -> Toast.makeText(context, look.message, Toast.LENGTH_LONG).show()
+            }
+        }.invokeOnCompletion { lookingForPaper = false }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -81,6 +101,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             focusLocked = model.focusLocked,
             onCameraReady = model::cameraReady,
             onWorkingChange = { model.cameraWorks = it },
+            frames = frames,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -117,7 +138,11 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
                     )
                 }
             }
-            ControlPanel(model = model, onOpenImage = { imagePicker.launch("image/*") })
+            ControlPanel(
+                model = model,
+                onOpenImage = { imagePicker.launch("image/*") },
+                onFitToPaper = if (lookingForPaper) null else ::fitToPaper
+            )
         }
     }
 }

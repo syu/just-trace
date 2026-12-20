@@ -65,7 +65,12 @@ private val panelInsets
  * only a thin line is left; swiping up from it brings the panel back.
  */
 @Composable
-fun ControlPanel(model: TraceViewModel, onOpenImage: () -> Unit, modifier: Modifier = Modifier) {
+fun ControlPanel(
+    model: TraceViewModel,
+    onOpenImage: () -> Unit,
+    onFitToPaper: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         if (!model.controlsShown) {
             // Much taller than the line it shows, so it is easy to hit
@@ -102,7 +107,7 @@ fun ControlPanel(model: TraceViewModel, onOpenImage: () -> Unit, modifier: Modif
                 OpacitySection(model, visible = model.openPanel == Panel.OPACITY)
                 ZoomSection(model, visible = model.openPanel == Panel.ZOOM)
                 OutlineSection(model, visible = model.openPanel == Panel.OUTLINE)
-                TurnSection(model, visible = model.openPanel == Panel.TURN)
+                TurnSection(model, visible = model.openPanel == Panel.TURN, onFitToPaper)
                 ButtonRow(model, onOpenImage)
             }
         }
@@ -217,7 +222,7 @@ private fun ColumnScope.OutlineSection(model: TraceViewModel, visible: Boolean) 
 }
 
 @Composable
-private fun ColumnScope.TurnSection(model: TraceViewModel, visible: Boolean) {
+private fun ColumnScope.TurnSection(model: TraceViewModel, visible: Boolean, onFitToPaper: (() -> Unit)?) {
     // Only what is shown here, so moving the picture doesn't update this section all the time
     val degrees by remember(model) {
         derivedStateOf { model.placement.rotationDegrees.roundToInt().mod(360) }
@@ -270,7 +275,7 @@ private fun ColumnScope.TurnSection(model: TraceViewModel, visible: Boolean) {
                 onClick = { model.placement = model.placement.unturned() }
             )
         }
-        TiltSlider(model)
+        TiltSlider(model, onFitToPaper)
     }
 }
 
@@ -281,7 +286,7 @@ private fun ColumnScope.TurnSection(model: TraceViewModel, visible: Boolean) {
  * side, the slider shows its forward part.
  */
 @Composable
-private fun TiltSlider(model: TraceViewModel) {
+private fun TiltSlider(model: TraceViewModel, onFitToPaper: (() -> Unit)?) {
     val auto = model.autoTilt
     val slant = model.slant
     val tilt = slant.forwardTilt
@@ -300,6 +305,14 @@ private fun TiltSlider(model: TraceViewModel) {
             selected = auto,
             clickLabel = stringResource(R.string.measure_tilt),
             onClick = model::measureTilt
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        PillButton(
+            text = stringResource(R.string.tilt_paper),
+            selected = model.fittedToPaper,
+            clickLabel = stringResource(R.string.fit_to_paper),
+            enabled = onFitToPaper != null && !model.locked,
+            onClick = { onFitToPaper?.invoke() }
         )
         Spacer(modifier = Modifier.width(12.dp))
         Slider(
@@ -384,17 +397,23 @@ private fun ToggleControl(
  * [selected], which moving the slider undoes.
  */
 @Composable
-private fun PillButton(text: String, selected: Boolean, clickLabel: String, onClick: () -> Unit) {
+private fun PillButton(
+    text: String,
+    selected: Boolean,
+    clickLabel: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
     val shape = RoundedCornerShape(50)
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
-        color = Color.White,
+        color = Color.White.copy(alpha = if (enabled) 1f else 0.4f),
         modifier = Modifier
             .clip(shape)
             .border(1.dp, Color.White.copy(alpha = 0.6f), shape)
             .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-            .clickable(onClickLabel = clickLabel, onClick = onClick)
+            .clickable(enabled = enabled, onClickLabel = clickLabel, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp)
     )
 }

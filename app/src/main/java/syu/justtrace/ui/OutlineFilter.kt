@@ -62,7 +62,7 @@ internal fun edgeStrengths(
 }
 
 /** Brightness of every pixel as it looks on a [background] of that brightness. */
-private fun grayOn(background: Int, argb: IntArray) = IntArray(argb.size) { i ->
+internal fun grayOn(background: Int, argb: IntArray) = IntArray(argb.size) { i ->
     val pixel = argb[i]
     val alpha = pixel ushr 24
     val r = (pixel shr 16) and 0xFF
