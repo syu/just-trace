@@ -156,7 +156,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
                     .fillMaxWidth()
                     // Below the top bar the status bar is out of the way already
                     .then(
-                        if (model.controlsVisible) {
+                        if (model.topBarVisible) {
                             Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                         } else {
                             Modifier

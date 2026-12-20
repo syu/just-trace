@@ -170,17 +170,25 @@ private fun UnlockButton(model: TraceViewModel, modifier: Modifier = Modifier) {
 }
 
 /**
- * The bar along the top of the screen, so a slider can be used while the panel below is open. It
- * holds the picture's opacity while the Outline panel is open, and otherwise the camera's zoom,
- * flashlight and focus lock. It comes and goes with the bottom panel, and swiping it up hides both.
+ * The bar along the top of the screen, so a slider can be used while the panel below is open: the
+ * camera's zoom, flashlight and focus lock with the Turn panel, and the picture's opacity with the
+ * Outline panel. With no panel open there is no bar. Swiping it up hides both bars.
  */
 @Composable
 fun TopBar(model: TraceViewModel, modifier: Modifier = Modifier) {
+    // One bar for each panel, so a bar keeps what it shows while it slides away
+    Box(modifier = modifier) {
+        TopBarFor(model, Panel.TURN) { ZoomControl(model) }
+        TopBarFor(model, Panel.OUTLINE) { OpacityControl(model) }
+    }
+}
+
+@Composable
+private fun TopBarFor(model: TraceViewModel, panel: Panel, content: @Composable () -> Unit) {
     AnimatedVisibility(
-        visible = model.controlsVisible,
+        visible = model.controlsVisible && model.openPanel == panel,
         enter = slideInVertically(initialOffsetY = { -it }),
-        exit = slideOutVertically(targetOffsetY = { -it }),
-        modifier = modifier
+        exit = slideOutVertically(targetOffsetY = { -it })
     ) {
         Column(
             modifier = Modifier
@@ -192,7 +200,7 @@ fun TopBar(model: TraceViewModel, modifier: Modifier = Modifier) {
                 )
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp)
         ) {
-            if (model.openPanel == Panel.OUTLINE) OpacityControl(model) else ZoomControl(model)
+            content()
         }
     }
 }
