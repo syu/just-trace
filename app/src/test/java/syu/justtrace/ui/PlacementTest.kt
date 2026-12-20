@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.atan2
 
 class PlacementTest {
 
@@ -98,5 +99,24 @@ class PlacementTest {
         val moved = placement.toFlatView(screen).map(Offset(50f, 0f))
         assertEquals(100f, moved.x, 0.001f)
         assertEquals(50f, moved.y, 0.001f)
+    }
+
+    @Test
+    fun aPictureFittedToASheetFillsMostOfItAndLiesLikeIt() {
+        val picture = Size(400f, 200f)
+        val fit = 0.9f
+        val placement = Placement(Offset(0.2f, 0.1f), zoom = 2f, quarterTurns = 1, twist = 30f, flipVertical = true)
+        val fitted = placement.fittedTo(Size(800f, 600f), Offset(100f, -200f), 10f, screen, picture, fit)
+        // Turned upright, the 200 x 400 picture is limited by the sheet's 600 height: 1.35 times
+        assertEquals(1.35f, fitted.scaleOn(screen, picture, fit), 0.0001f)
+        assertOffset(0.1f, -0.1f, fitted)
+        // Mirrored once, the picture turns the other way than its twist
+        assertEquals(-10f, fitted.twist, 0.0001f)
+        assertEquals(1, fitted.quarterTurns)
+        assertTrue(fitted.flipVertical)
+        // The picture's top edge runs along the sheet, turned 10 degrees from where it was
+        val toFlat = fitted.toFlatView(screen)
+        val edge = toFlat.map(Offset(1f, 0f)) - toFlat.map(Offset.Zero)
+        assertEquals(10f - 90f, Math.toDegrees(atan2(edge.y, edge.x).toDouble()).toFloat(), 0.01f)
     }
 }

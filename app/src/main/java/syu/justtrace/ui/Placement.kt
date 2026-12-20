@@ -10,6 +10,9 @@ import kotlin.math.sin
 private const val MIN_ZOOM = 0.1f
 private const val MAX_ZOOM = 5f
 
+// A picture fitted to a sheet of paper covers this much of its width or height
+private const val SHEET_FILL = 0.9f
+
 /**
  * Where and how the picture is drawn over the camera. Only used while drawing, so changing it
  * never touches the picture itself.
@@ -71,6 +74,32 @@ data class Placement(
         )
     }
 
+    /** The size of a [picture] of that size as shown, which a quarter turn swaps. */
+    private fun shownSize(picture: Size) =
+        if (quarterTurns % 2 != 0) Size(picture.height, picture.width) else picture
+
+    /**
+     * How much a [picture] of that size is enlarged on a [screen]: at the normal [zoom] it fills
+     * [fit] of the screen's width or height, keeping its shape.
+     */
+    fun scaleOn(screen: Size, picture: Size, fit: Float): Float =
+        fit * zoom * fitScale(screen, shownSize(picture))
+
+    /**
+     * Filling most of a sheet of [sheet] size whose middle is at [centre] in the flat view of a
+     * [screen], turned like the sheet's [angle] in degrees clockwise. The picture keeps its quarter
+     * turns and mirroring, so a picture lying across lies across the sheet.
+     */
+    fun fittedTo(sheet: Size, centre: Offset, angle: Float, screen: Size, picture: Size, fit: Float): Placement {
+        val shown = shownSize(picture)
+        val newZoom = SHEET_FILL * fitScale(sheet, shown) / (fit * fitScale(screen, shown))
+        return copy(
+            offset = Offset(centre.x / screen.width, centre.y / screen.height),
+            zoom = newZoom.coerceIn(MIN_ZOOM, MAX_ZOOM),
+            twist = angle * direction
+        )
+    }
+
     private fun centreOn(screen: Size) = Offset(offset.x * screen.width, offset.y * screen.height)
 
     /** In the middle of the screen at the normal size. */
@@ -91,9 +120,13 @@ data class Placement(
     }
 }
 
-private fun Offset.rotatedBy(degrees: Float): Offset {
+/** This point turned clockwise on the screen by [degrees] about the origin. */
+internal fun Offset.rotatedBy(degrees: Float): Offset {
     val radians = Math.toRadians(degrees.toDouble())
     val cos = cos(radians).toFloat()
     val sin = sin(radians).toFloat()
     return Offset(x * cos - y * sin, x * sin + y * cos)
 }
+
+// How much [shown] must be enlarged to just fit into [space], keeping its shape
+private fun fitScale(space: Size, shown: Size) = minOf(space.width / shown.width, space.height / shown.height)

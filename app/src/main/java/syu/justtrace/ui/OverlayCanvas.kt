@@ -66,20 +66,15 @@ fun OverlayCanvas(
     ) {
         if (bitmap == null || shader == null || brush == null) return@Canvas
         val placement = placement()
-        // A quarter turn swaps the image's on-screen width and height
-        val quarterTurn = placement.quarterTurns % 2 != 0
-        val shownWidth = if (quarterTurn) bitmap.height else bitmap.width
-        val shownHeight = if (quarterTurn) bitmap.width else bitmap.height
-        // At its normal size the image fits [fit] of the screen, keeping its shape
-        val scale = fit * placement.zoom * minOf(size.width / shownWidth, size.height / shownHeight)
+        val w = bitmap.width.toFloat()
+        val h = bitmap.height.toFloat()
+        val scale = placement.scaleOn(size, Size(w, h), fit)
 
         // The bitmap's pixels, to where the picture lies in the flat view, from the screen's centre
         val toFlat = placement.toFlatView(size).apply {
             scale(scale, scale)
-            translate(-bitmap.width / 2f, -bitmap.height / 2f)
+            translate(-w / 2, -h / 2)
         }
-        val w = bitmap.width.toFloat()
-        val h = bitmap.height.toFloat()
         val corners = listOf(Offset(0f, 0f), Offset(w, 0f), Offset(w, h), Offset(0f, h))
             .map(toFlat::map)
         // Cut to what the screen shows, so nothing reaches behind a tilted camera

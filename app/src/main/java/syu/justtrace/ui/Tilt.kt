@@ -144,7 +144,7 @@ internal fun List<Offset>.clippedTo(clip: List<Offset>): List<Offset> =
         }
     }
 
-private fun Matrix.inverse() = Matrix().also {
+internal fun Matrix.inverse() = Matrix().also {
     it.setFrom(this)
     it.invert()
 }
