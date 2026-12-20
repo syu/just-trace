@@ -265,28 +265,28 @@ private fun ColumnScope.TurnSection(model: TraceViewModel, visible: Boolean) {
                 onClick = { model.placement = model.placement.unturned() }
             )
         }
-        KeystoneSlider(model)
+        TiltSlider(model)
     }
 }
 
 /**
- * Right of the middle narrows the top of the picture, left of it the bottom. The middle itself
- * turns the slant off.
+ * The camera's tilt: right of the middle the top of the paper is further away, left of it the
+ * bottom. The middle itself turns the slant off.
  */
 @Composable
-private fun KeystoneSlider(model: TraceViewModel) {
-    val keystone by remember(model) { derivedStateOf { model.placement.keystone } }
-    val percent = (abs(keystone) * 100).roundToInt()
+private fun TiltSlider(model: TraceViewModel) {
+    val tilt = model.cameraTilt
+    val degrees = abs(tilt).roundToInt()
     val label = when {
-        keystone > 0f -> stringResource(R.string.keystone_value_top, percent)
-        keystone < 0f -> stringResource(R.string.keystone_value_bottom, percent)
-        else -> stringResource(R.string.keystone_value_none)
+        tilt > 0f -> stringResource(R.string.tilt_value_top, degrees)
+        tilt < 0f -> stringResource(R.string.tilt_value_bottom, degrees)
+        else -> stringResource(R.string.tilt_value_none)
     }
     SectionLabel(label, Modifier.padding(top = 8.dp))
     Slider(
-        value = keystone,
-        onValueChange = { model.placement = model.placement.copy(keystone = keystoneForSlider(it)) },
-        valueRange = -MAX_KEYSTONE..MAX_KEYSTONE
+        value = tilt,
+        onValueChange = { model.cameraTilt = tiltForSlider(it) },
+        valueRange = -MAX_TILT..MAX_TILT
     )
 }
 
@@ -424,5 +424,5 @@ internal const val OUTLINE_LEVEL_MAX = 150f
 internal fun outlineLevelForSlider(value: Float): Float? =
     if (value < OUTLINE_LEVEL_MIN) null else value.coerceAtMost(OUTLINE_LEVEL_MAX)
 
-/** A perspective slider position close to the middle counts as no slant, so it is easy to undo. */
-internal fun keystoneForSlider(value: Float): Float = if (abs(value) < 0.02f) 0f else value
+/** A tilt slider position within a degree of the middle counts as no tilt, so it is easy to undo. */
+internal fun tiltForSlider(degrees: Float): Float = if (abs(degrees) < 1f) 0f else degrees

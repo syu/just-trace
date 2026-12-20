@@ -138,11 +138,6 @@ suspend fun drawStartHint(context: Context, accent: Color): Bitmap = withContext
 // grid, where one step is [k] pixels.
 private fun DrawScope.drawPhoneOnStand(accent: Color, k: Float) {
     fun p(x: Float, y: Float) = Offset(x * k, y * k)
-    fun polygon(points: List<Offset>) = Path().apply {
-        moveTo(points[0].x, points[0].y)
-        points.drop(1).forEach { lineTo(it.x, it.y) }
-        close()
-    }
     val line = Stroke(width = 2.2f * k, cap = StrokeCap.Round, join = StrokeJoin.Round)
     val white = Color.White
 
@@ -151,13 +146,13 @@ private fun DrawScope.drawPhoneOnStand(accent: Color, k: Float) {
 
     // What the camera sees: a cone from the phone down to the paper
     val camera = p(115f, 44f)
-    drawPath(polygon(listOf(camera, p(60f, 150f), p(162f, 150f))), accent.copy(alpha = 0.18f))
+    drawPath(polygonPath(listOf(camera, p(60f, 150f), p(162f, 150f))), accent.copy(alpha = 0.18f))
     val dash = PathEffect.dashPathEffect(floatArrayOf(5f * k, 4f * k))
     drawLine(accent, camera, p(60f, 150f), 1.6f * k, StrokeCap.Round, dash)
     drawLine(accent, camera, p(162f, 150f), 1.6f * k, StrokeCap.Round, dash)
 
     // Paper, in perspective, with the picture being traced on it
-    val paper = polygon(listOf(p(50f, 160f), p(170f, 160f), p(155f, 138f), p(65f, 138f)))
+    val paper = polygonPath(listOf(p(50f, 160f), p(170f, 160f), p(155f, 138f), p(65f, 138f)))
     drawPath(paper, white.copy(alpha = 0.92f))
     drawPath(paper, white, style = line)
     val sketch = Path().apply {
@@ -183,10 +178,10 @@ private fun DrawScope.drawPhoneOnStand(accent: Color, k: Float) {
     drawLine(white, p(30f, 36f), p(87f, 42f), 2.6f * k, StrokeCap.Round)
 
     // Phone lying flat, screen up, showing the same picture
-    val body = polygon(listOf(p(85f, 40f), p(145f, 40f), p(145f, 44f), p(85f, 44f)))
+    val body = polygonPath(listOf(p(85f, 40f), p(145f, 40f), p(145f, 44f), p(85f, 44f)))
     drawPath(body, white.copy(alpha = 0.35f))
     drawPath(body, white, style = line)
-    val face = polygon(listOf(p(85f, 40f), p(145f, 40f), p(138f, 28f), p(92f, 28f)))
+    val face = polygonPath(listOf(p(85f, 40f), p(145f, 40f), p(138f, 28f), p(92f, 28f)))
     drawPath(face, Color(0xFF1B1F24))
     drawPath(face, white, style = line)
     val screenPicture = Path().apply {

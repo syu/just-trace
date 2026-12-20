@@ -2,7 +2,6 @@ package syu.justtrace.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Matrix
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -85,62 +84,19 @@ class PlacementTest {
 
     @Test
     fun unturnedKeepsPositionAndSize() {
-        val turned =
-            Placement(zoom = 2f, quarterTurns = 1, twist = 5f, flipVertical = true, keystone = 0.2f)
+        val turned = Placement(zoom = 2f, quarterTurns = 1, twist = 5f, flipVertical = true)
         assertTrue(turned.isTurned)
-        assertEquals(Placement(zoom = 2f, keystone = 0.2f), turned.unturned())
+        assertEquals(Placement(zoom = 2f), turned.unturned())
         assertFalse(turned.unturned().isTurned)
     }
 
-    private fun assertMaps(expected: Offset, matrix: Matrix, point: Offset) {
-        val mapped = matrix.map(point)
-        assertEquals("x of $point", expected.x, mapped.x, 0.001f)
-        assertEquals("y of $point", expected.y, mapped.y, 0.001f)
-    }
-
     @Test
-    fun keystoneNarrowsTheTopAndKeepsBothEdgesInPlace() {
-        val matrix = keystoneMatrix(0.2f, height = 200f)
-        assertMaps(Offset(-80f, -100f), matrix, Offset(-100f, -100f))
-        assertMaps(Offset(80f, -100f), matrix, Offset(100f, -100f))
-        assertMaps(Offset(-100f, 100f), matrix, Offset(-100f, 100f))
-        assertMaps(Offset(100f, 100f), matrix, Offset(100f, 100f))
-    }
-
-    @Test
-    fun keystoneMovesTheMiddleTowardsTheNarrowEdge() {
-        // As on slanted paper: the far half looks shorter than the near one
-        val middle = keystoneMatrix(0.2f, height = 200f).map(Offset.Zero)
-        assertEquals(0f, middle.x, 0.001f)
-        assertTrue(middle.y < 0f)
-    }
-
-    @Test
-    fun negativeKeystoneNarrowsTheBottom() {
-        val matrix = keystoneMatrix(-0.5f, height = 200f)
-        assertMaps(Offset(-100f, -100f), matrix, Offset(-100f, -100f))
-        assertMaps(Offset(50f, 100f), matrix, Offset(100f, 100f))
-    }
-
-    @Test
-    fun noKeystoneChangesNothing() {
-        assertMaps(Offset(30f, -70f), keystoneMatrix(0f, height = 200f), Offset(30f, -70f))
-    }
-
-    @Test
-    fun keystoneSliderSnapsToNoneNearTheMiddle() {
-        assertEquals(0f, keystoneForSlider(0.01f), 0f)
-        assertEquals(0f, keystoneForSlider(-0.01f), 0f)
-        assertEquals(0.3f, keystoneForSlider(0.3f), 0f)
-    }
-
-    @Test
-    fun perspectiveFitsTheTurnedPictureAndItsZoom() {
-        val box = Size(300f, 100f)
-        assertEquals(null, Placement().perspective(box))
-        // Turned a quarter by hand, the picture is 300 px tall; at twice the size, 600 px
-        val turned = Placement(twist = 90f, zoom = 2f, keystone = 0.2f).perspective(box)!!
-        assertMaps(Offset(-240f, -300f), turned, Offset(-300f, -300f))
-        assertMaps(Offset(-300f, 300f), turned, Offset(-300f, 300f))
+    fun theFlatViewTurnsThenMirrorsThenMovesThePicture() {
+        val placement = Placement(offset = Offset(0.1f, 0f), quarterTurns = 1, flipHorizontal = true)
+        // A point right of the picture's centre: a quarter turn takes it below the centre, the
+        // mirror leaves it there, and the offset moves it 100 px right on a 1000 px wide screen
+        val moved = placement.toFlatView(screen).map(Offset(50f, 0f))
+        assertEquals(100f, moved.x, 0.001f)
+        assertEquals(50f, moved.y, 0.001f)
     }
 }

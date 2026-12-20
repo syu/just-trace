@@ -2,7 +2,9 @@ package syu.justtrace.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Path
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.sin
@@ -52,15 +54,32 @@ internal fun usableTilt(degrees: Float, focal: Float, size: Size): Float {
 }
 
 /**
+ * What the camera tilt does to a view of [size], or null without a tilt: [tiltMatrix] for a camera
+ * tilted by [degrees], with the focal length of a camera whose [focalShare] is as in
+ * [focalInView], at [zoom]. The tilt is limited by [usableTilt].
+ */
+internal fun viewWarp(degrees: Float, focalShare: Float, size: Size, zoom: Float): Matrix? {
+    if (degrees == 0f) return null
+    val focal = focalInView(focalShare, size, zoom)
+    return tiltMatrix(usableTilt(degrees, focal, size), focal)
+}
+
+/**
+ * Takes a point of a view of [size] to where it lies in the flat view that [warp] shows, both from
+ * the view's top left.
+ */
+internal fun flatViewOf(warp: Matrix, size: Size): (Offset) -> Offset {
+    val flat = warp.inverse()
+    return { point -> flat.map(point - size.center) + size.center }
+}
+
+/**
  * The part of the flat view that [warp] shows on a view of [size], as its corners clockwise from
  * the top left. Anything drawn outside it is off the screen, or even behind the camera. The warp's
  * tilt must keep the horizon off the view, as [usableTilt] makes sure, or the corners are wrong.
  */
 internal fun shownPartOfFlatView(warp: Matrix, size: Size): List<Offset> {
-    val flat = Matrix().apply {
-        setFrom(warp)
-        invert()
-    }
+    val flat = warp.inverse()
     val x = size.width / 2
     val y = size.height / 2
     return listOf(Offset(-x, -y), Offset(x, -y), Offset(x, y), Offset(-x, y)).map(flat::map)
@@ -87,4 +106,16 @@ internal fun List<Offset>.clippedTo(clip: List<Offset>): List<Offset> =
         }
     }
 
+private fun Matrix.inverse() = Matrix().also {
+    it.setFrom(this)
+    it.invert()
+}
+
 private fun cross(a: Offset, b: Offset) = a.x * b.y - a.y * b.x
+
+/** A closed outline through [points], in order. */
+internal fun polygonPath(points: List<Offset>) = Path().apply {
+    moveTo(points[0].x, points[0].y)
+    points.drop(1).forEach { lineTo(it.x, it.y) }
+    close()
+}

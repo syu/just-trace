@@ -3,6 +3,9 @@ package syu.justtrace.ui
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -55,6 +58,14 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
     val hintHidden = model.showsHint && !model.cameraWorks
     val hintText = if (model.showsHint && !hintHidden) startHintText() else null
 
+    // A new zoom is reached in a short glide instead of a jump. The camera view and the overlay's
+    // tilt both follow the glide.
+    val shownZoom = animateFloatAsState(
+        targetValue = model.zoomRatio,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium, visibilityThreshold = 0.001f),
+        label = "zoom"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -63,7 +74,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             }
     ) {
         CameraPreview(
-            zoomRatio = model.zoomRatio,
+            zoom = { shownZoom.value },
             flashlight = model.flashlight,
             focusLocked = model.focusLocked,
             onCameraReady = model::cameraReady,
@@ -76,6 +87,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             fit = model.fit,
             opacity = { model.opacity },
             placement = { model.placement },
+            warp = { size -> viewWarp(model.cameraTilt, model.camera.focalShare, size, shownZoom.value) },
             locked = model.locked,
             onPlacementChange = { change -> model.placement = change(model.placement) },
             modifier = Modifier

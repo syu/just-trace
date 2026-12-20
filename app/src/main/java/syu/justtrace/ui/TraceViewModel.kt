@@ -46,6 +46,12 @@ class TraceViewModel : ViewModel() {
     var opacity by mutableStateOf(HINT_OPACITY)
     var placement by mutableStateOf(Placement())
 
+    /**
+     * How far the camera is tilted, in degrees, as in [tiltMatrix]. It comes from how the phone
+     * stands, so it stays for the next picture.
+     */
+    var cameraTilt by mutableStateOf(0f)
+
     /** While true, touching the picture doesn't move, resize or turn it. */
     var locked by mutableStateOf(false)
 
@@ -95,8 +101,7 @@ class TraceViewModel : ViewModel() {
             if (showsHint) opacity = PICTURE_OPACITY
             picture = Picture(loaded)
             outlineLevel = null
-            // The slant comes from how the phone stands, so it stays for the next picture
-            placement = Placement(keystone = placement.keystone)
+            placement = Placement()
             locked = false
             openPanel = Panel.OPACITY
         }

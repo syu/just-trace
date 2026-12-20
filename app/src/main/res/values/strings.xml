@@ -56,8 +56,8 @@
     <string name="rotation_value_mirrored_horizontally">Rotation: %1$d°, mirrored horizontally</string>
     <string name="rotation_value_mirrored_vertically">Rotation: %1$d°, mirrored vertically</string>
     <string name="rotation_value_mirrored_both">Rotation: %1$d°, mirrored both ways</string>
-    <string name="keystone_value_none">Perspective: none</string>
-    <string name="keystone_value_top">Perspective: top %1$d%% narrower</string>
-    <string name="keystone_value_bottom">Perspective: bottom %1$d%% narrower</string>
+    <string name="tilt_value_none">Camera tilt: none</string>
+    <string name="tilt_value_top">Camera tilt: %1$d°, top farther away</string>
+    <string name="tilt_value_bottom">Camera tilt: %1$d°, bottom farther away</string>
 </resources>
 

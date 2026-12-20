@@ -9,9 +9,6 @@ import androidx.camera.core.CameraState
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,8 +30,10 @@ import kotlinx.coroutines.delay
  *
  * The camera's own zoom is used as far as it goes. Any zoom beyond the camera's range (some
  * cameras report no zoom at all) is made up by enlarging the preview, so the requested zoom
- * is always visible. A new zoom is reached in a short glide instead of a jump.
+ * is always visible.
  *
+ * @param zoom the zoom to show; only read outside of composition, so a glide doesn't rebuild
+ * anything
  * @param focusLocked keeps the focus as it is, so a hand in front of the paper doesn't change it;
  * false lets the camera focus by itself
  * @param onCameraReady called once the camera is known, with what it can do
@@ -43,7 +42,7 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun CameraPreview(
-    zoomRatio: Float,
+    zoom: () -> Float,
     flashlight: Boolean,
     focusLocked: Boolean,
     modifier: Modifier = Modifier,
@@ -91,13 +90,7 @@ fun CameraPreview(
         }
     }
 
-    // Only read outside of composition, so the glide doesn't rebuild anything
-    val shownZoom = animateFloatAsState(
-        targetValue = zoomRatio,
-        animationSpec = spring(stiffness = Spring.StiffnessMedium, visibilityThreshold = 0.001f),
-        label = "zoom"
-    )
-    fun split() = splitZoom(shownZoom.value, abilities.minZoom, abilities.maxZoom)
+    fun split() = splitZoom(zoom(), abilities.minZoom, abilities.maxZoom)
 
     // Null while the camera is closed, so every setting is applied again when it opens
     val control = remember(camera, isOpen) { camera?.cameraControl?.takeIf { isOpen } }

@@ -2,8 +2,10 @@ package syu.justtrace.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Matrix
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
@@ -18,6 +20,8 @@ private const val S24_FOCAL = 1549f
 class TiltTest {
 
     private val tilted = tiltMatrix(TILT, FOCAL)
+    private val s24Screen = Size(1080f, 2340f)
+    private val smallScreen = Size(200f, 400f)
     private val radians = Math.toRadians(TILT.toDouble())
 
     private fun assertMaps(expected: Offset, matrix: Matrix, point: Offset) {
@@ -75,8 +79,6 @@ class TiltTest {
         assertEquals(8f / 6f, aspect, 0.02f)
     }
 
-    private val s24Screen = Size(1080f, 2340f)
-    private val smallScreen = Size(200f, 400f)
 
     @Test
     fun aModestTiltIsUsedAsItIs() {
@@ -134,5 +136,38 @@ class TiltTest {
     fun aPolygonOutsideTheClipLeavesNothing() {
         val outside = listOf(Offset(20f, 20f), Offset(30f, 20f), Offset(30f, 30f))
         assertTrue(outside.clippedTo(square).isEmpty())
+    }
+
+    @Test
+    fun noTiltLeavesTheViewAlone() {
+        assertNull(viewWarp(0f, TYPICAL_FOCAL_SHARE, s24Screen, zoom = 1f))
+    }
+
+    @Test
+    fun theViewIsWarpedByTheTiltAtTheCamerasFocalLength() {
+        val share = S24_FOCAL / s24Screen.height
+        val warp = viewWarp(15f, share, s24Screen, zoom = 1f)!!
+        val point = Offset(-300f, -500f)
+        assertMaps(tiltMatrix(15f, S24_FOCAL).map(point), warp, point)
+    }
+
+    @Test
+    fun fingersAreFollowedInTheFlatView() {
+        val flat = flatViewOf(tilted, s24Screen)
+        val centre = s24Screen.center
+        // The middle of the screen is the middle of the flat view
+        assertEquals(centre, flat(centre))
+        // Higher up, the far paper looks smaller, so a finger covers more of the flat view
+        val above = flat(centre - Offset(100f, 400f)) - centre
+        assertTrue(above.x < -100f)
+        assertTrue(above.y < -400f)
+        assertMaps(Offset(-100f, -400f), tilted, above)
+    }
+
+    @Test
+    fun theTiltSliderSnapsToNoneNearTheMiddle() {
+        assertEquals(0f, tiltForSlider(0.5f), 0f)
+        assertEquals(0f, tiltForSlider(-0.5f), 0f)
+        assertEquals(12f, tiltForSlider(12f), 0f)
     }
 }
