@@ -39,6 +39,8 @@
     <string name="reset_position_and_size">Reset Position and Size</string>
     <string name="outline_off">Off</string>
     <string name="turn_outline_off">Turn outline off</string>
+    <string name="tilt_auto">Auto</string>
+    <string name="measure_tilt">Measure the tilt automatically</string>
 
     <!-- Messages -->
     <string name="image_failed">This picture can\'t be opened. Try another one.</string>
@@ -59,5 +61,7 @@
     <string name="tilt_value_none">Camera tilt: none</string>
     <string name="tilt_value_top">Camera tilt: %1$d°, top farther away</string>
     <string name="tilt_value_bottom">Camera tilt: %1$d°, bottom farther away</string>
+    <string name="tilt_value_auto">Camera tilt: %1$d°, measured</string>
+    <string name="tilt_value_auto_none">Camera tilt: none, measured</string>
 </resources>
 

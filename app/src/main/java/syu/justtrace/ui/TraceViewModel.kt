@@ -47,12 +47,46 @@ class TraceViewModel : ViewModel() {
     var placement by mutableStateOf(Placement())
 
     /**
-     * How far the camera is tilted, in degrees, as in [tiltMatrix]. It comes from how the phone
-     * stands, so it stays for the next picture.
+     * Whether the gravity sensor measures the camera's tilt; otherwise the slider sets it. Like
+     * the tilt itself, this comes from how the phone stands, so it stays for the next picture.
      */
-    var cameraTilt by mutableStateOf(0f)
+    var autoTilt by mutableStateOf(true)
+        private set
 
-    /** While true, touching the picture doesn't move, resize or turn it. */
+    /** The tilt the slider sets, in degrees as in [tiltMatrix]. */
+    var sliderTilt by mutableStateOf(0f)
+        private set
+
+    /** The tilt last measured, or null while nothing is measured since Auto was turned on. */
+    private var measuredSlant: Slant? by mutableStateOf(null)
+
+    /** How the camera is tilted over the paper. */
+    val slant get() = if (autoTilt) measuredSlant ?: Slant() else Slant.forward(sliderTilt)
+
+    /**
+     * Whether the tilt is measured now. The lock holds the measured tilt, so the picture stays
+     * where it was traced, unless nothing is measured yet.
+     */
+    val measuresTilt get() = autoTilt && (!locked || measuredSlant == null)
+
+    /** Has the gravity sensor measure the tilt from now on. */
+    fun measureTilt() {
+        autoTilt = true
+        measuredSlant = null
+    }
+
+    /** A new tilt from the sensor, used while [measuresTilt]. */
+    fun tiltMeasured(slant: Slant) {
+        if (measuresTilt) measuredSlant = slant
+    }
+
+    /** Sets the tilt by hand, which stops measuring it. */
+    fun tiltByHand(degrees: Float) {
+        autoTilt = false
+        sliderTilt = degrees
+    }
+
+    /** While true, touching the picture doesn't move, resize or turn it, and [measuresTilt] stops. */
     var locked by mutableStateOf(false)
 
     /** The outline level, or null while the original picture is shown. */

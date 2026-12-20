@@ -50,6 +50,16 @@ internal fun tiltMatrix(degrees: Float, focal: Float): Matrix {
  * that way. [degrees] is never below 0: the opposite direction says that instead.
  */
 data class Slant(val degrees: Float = 0f, val towards: Float = 0f) {
+
+    /** The tilt as an arrow on the screen towards the far side, as long as its degrees. */
+    fun vector(): Offset {
+        val radians = Math.toRadians(towards.toDouble())
+        return Offset(sin(radians).toFloat(), -cos(radians).toFloat()) * degrees
+    }
+
+    /** The part of the tilt that brings the top of the screen further away, as in [tiltMatrix]. */
+    val forwardTilt get() = -vector().y
+
     companion object {
         /** A tilt by [degrees] as in [tiltMatrix]: the top further away, or below 0 the bottom. */
         fun forward(degrees: Float) = if (degrees < 0f) Slant(-degrees, 180f) else Slant(degrees)

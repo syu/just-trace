@@ -199,7 +199,12 @@ private fun ColumnScope.OutlineSection(model: TraceViewModel, visible: Boolean) 
     }
     Section(visible, label) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OffButton(off = level == null, onClick = { model.outlineLevel = null })
+            PillButton(
+                text = stringResource(R.string.outline_off),
+                selected = level == null,
+                clickLabel = stringResource(R.string.turn_outline_off),
+                onClick = { model.outlineLevel = null }
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Slider(
                 value = level ?: OUTLINE_SLIDER_OFF,
@@ -270,24 +275,38 @@ private fun ColumnScope.TurnSection(model: TraceViewModel, visible: Boolean) {
 }
 
 /**
- * The camera's tilt: right of the middle the top of the paper is further away, left of it the
- * bottom. The middle itself turns the slant off.
+ * The camera's tilt. The Auto button has the phone measure it; the slider sets it by hand: right
+ * of the middle the top of the paper is further away, left of it the bottom, and the middle itself
+ * turns the slant off. While the tilt is measured, the slider shows its forward part.
  */
 @Composable
 private fun TiltSlider(model: TraceViewModel) {
-    val tilt = model.cameraTilt
-    val degrees = abs(tilt).roundToInt()
+    val auto = model.autoTilt
+    val slant = model.slant
+    val tilt = slant.forwardTilt
+    val degrees = slant.degrees.roundToInt()
     val label = when {
+        degrees == 0 -> stringResource(if (auto) R.string.tilt_value_auto_none else R.string.tilt_value_none)
+        auto -> stringResource(R.string.tilt_value_auto, degrees)
         tilt > 0f -> stringResource(R.string.tilt_value_top, degrees)
-        tilt < 0f -> stringResource(R.string.tilt_value_bottom, degrees)
-        else -> stringResource(R.string.tilt_value_none)
+        else -> stringResource(R.string.tilt_value_bottom, degrees)
     }
-    SectionLabel(label, Modifier.padding(top = 8.dp))
-    Slider(
-        value = tilt,
-        onValueChange = { model.cameraTilt = tiltForSlider(it) },
-        valueRange = -MAX_TILT..MAX_TILT
-    )
+    SectionLabel(label, Modifier.padding(top = 8.dp, bottom = 8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        PillButton(
+            text = stringResource(R.string.tilt_auto),
+            selected = auto,
+            clickLabel = stringResource(R.string.measure_tilt),
+            onClick = model::measureTilt
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Slider(
+            value = tilt.coerceIn(-MAX_TILT, MAX_TILT),
+            onValueChange = { model.tiltByHand(tiltForSlider(it)) },
+            valueRange = -MAX_TILT..MAX_TILT,
+            modifier = Modifier.weight(1f)
+        )
+    }
 }
 
 /** A part of the panel that opens above the buttons, under a line showing its current value. */
@@ -358,19 +377,22 @@ private fun ToggleControl(
     }
 }
 
-/** Small "Off" button at the left of the outline slider; highlighted while the outline is off. */
+/**
+ * Small button at the left of a slider, such as the outline's "Off"; highlighted while it is
+ * [selected], which moving the slider undoes.
+ */
 @Composable
-private fun OffButton(off: Boolean, onClick: () -> Unit) {
+private fun PillButton(text: String, selected: Boolean, clickLabel: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Text(
-        text = stringResource(R.string.outline_off),
+        text = text,
         style = MaterialTheme.typography.labelLarge,
         color = Color.White,
         modifier = Modifier
             .clip(shape)
             .border(1.dp, Color.White.copy(alpha = 0.6f), shape)
-            .background(if (off) MaterialTheme.colorScheme.primary else Color.Transparent)
-            .clickable(onClickLabel = stringResource(R.string.turn_outline_off), onClick = onClick)
+            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .clickable(onClickLabel = clickLabel, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp)
     )
 }

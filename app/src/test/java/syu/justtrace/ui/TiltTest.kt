@@ -124,6 +124,13 @@ class TiltTest {
     }
 
     @Test
+    fun theForwardPartOfASlant() {
+        assertEquals(-TILT, Slant.forward(-TILT).forwardTilt, 0.001f)
+        assertEquals(0f, Slant(TILT, 90f).forwardTilt, 0.001f)
+        assertEquals(10f, Slant(TILT, 60f).forwardTilt, 0.001f)
+    }
+
+    @Test
     fun withoutTiltTheWholeScreenIsShown() {
         val shown = shownPartOfFlatView(tiltMatrix(0f, FOCAL), smallScreen)
         assertEquals(listOf(Offset(-100f, -200f), Offset(100f, -200f), Offset(100f, 200f), Offset(-100f, 200f)), shown)

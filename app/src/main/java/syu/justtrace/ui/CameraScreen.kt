@@ -66,6 +66,8 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
         label = "zoom"
     )
 
+    SlantSensor(enabled = model.measuresTilt, onSlant = model::tiltMeasured)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -87,7 +89,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             fit = model.fit,
             opacity = { model.opacity },
             placement = { model.placement },
-            warp = { size -> viewWarp(Slant.forward(model.cameraTilt), model.camera.focalShare, size, shownZoom.value) },
+            warp = { size -> viewWarp(model.slant, model.camera.focalShare, size, shownZoom.value) },
             locked = model.locked,
             onPlacementChange = { change -> model.placement = change(model.placement) },
             modifier = Modifier

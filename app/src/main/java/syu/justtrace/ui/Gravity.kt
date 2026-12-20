@@ -8,14 +8,11 @@ import android.view.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.sin
 
 /*
  * The camera's slant, measured: paper on a desk lies flat, so the camera's tilt from looking
@@ -86,12 +83,6 @@ internal class SteadySlant {
         held = measured
         return measured
     }
-}
-
-// The tilt as an arrow on the screen, as long as its degrees
-private fun Slant.vector(): Offset {
-    val radians = Math.toRadians(towards.toDouble())
-    return Offset(sin(radians).toFloat(), cos(radians).toFloat()) * degrees
 }
 
 /**
