@@ -9,7 +9,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -17,6 +19,7 @@ import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.setFrom
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.toSize
 import android.graphics.Matrix as AndroidMatrix
@@ -30,8 +33,12 @@ import android.graphics.Matrix as AndroidMatrix
  * outline recomputation). Only the part of the picture on the screen is drawn, so nothing reaches
  * behind a tilted camera. At its normal size the image fills the [fit] part of the screen's width
  * or height. [opacity], [placement] and [warp] are only read while drawing, so dragging redraws
- * the canvas and nothing else. While [locked], touches don't change anything. A gesture's first
- * change of the placement is undoable, and the rest of that gesture is not, so it is undone whole.
+ * the canvas and nothing else.
+ *
+ * Fingers on the screen move the picture, except that two or more fingers that start moving
+ * outside it zoom the camera through [onCameraZoom] instead. While [locked], touches don't change
+ * anything. A gesture's first change of the placement is undoable, and the rest of that gesture is
+ * not, so it is undone whole.
  */
 @Composable
 fun OverlayCanvas(
@@ -42,6 +49,7 @@ fun OverlayCanvas(
     warp: (Size) -> Matrix?,
     locked: Boolean,
     onPlacementChange: (undoable: Boolean, change: (Placement) -> Placement) -> Unit,
+    onCameraZoom: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val shader = remember(bitmap) {
@@ -49,16 +57,25 @@ fun OverlayCanvas(
     }
     val brush = remember(shader) { shader?.let(::ShaderBrush) }
     val pictureMatrix = remember { AndroidMatrix() }
-    // Whether the fingers now on the screen have moved the picture yet
-    val gesture = remember { GestureStart() }
+    val gesture = remember { Gesture() }
+    // The gesture detector below lives on through new pictures, so it reads the latest one
+    val pictureSize by rememberUpdatedState(bitmap?.let { Size(it.width.toFloat(), it.height.toFloat()) })
+    val pictureFit by rememberUpdatedState(fit)
 
     Canvas(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) {
+                // Counts the fingers before the detector below sees them move
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    gesture.moved = false
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    gesture.fingers = 1
+                    gesture.zoomsCamera = null
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val down = event.changes.count { it.pressed }
+                        gesture.fingers = maxOf(gesture.fingers, down)
+                    } while (down > 0)
                 }
             }
             .pointerInput(locked) {
@@ -70,10 +87,18 @@ fun OverlayCanvas(
                     val screen = size.toSize()
                     val flat = warp(screen)?.let { flatViewOf(it, screen) } ?: { point: Offset -> point }
                     val from = flat(centroid)
-                    val to = flat(centroid + pan)
-                    val first = !gesture.moved
-                    gesture.moved = true
-                    onPlacementChange(first) { it.followingFingers(from, to - from, zoom, rotation, screen) }
+                    val decided = gesture.zoomsCamera
+                    val zoomsCamera = decided ?: (gesture.fingers > 1 &&
+                        pictureSize?.let { placement().covers(from, screen, it, pictureFit) } != true)
+                    gesture.zoomsCamera = zoomsCamera
+                    if (zoomsCamera) {
+                        onCameraZoom(zoom)
+                    } else {
+                        val to = flat(centroid + pan)
+                        onPlacementChange(decided == null) {
+                            it.followingFingers(from, to - from, zoom, rotation, screen)
+                        }
+                    }
                 }
             }
     ) {
@@ -106,6 +131,11 @@ fun OverlayCanvas(
     }
 }
 
-private class GestureStart {
-    var moved = false
+/** What the fingers now on the screen do. */
+private class Gesture {
+    /** The most fingers down at once so far. */
+    var fingers = 0
+
+    /** Whether they zoom the camera or move the picture, decided once they start moving. */
+    var zoomsCamera: Boolean? = null
 }

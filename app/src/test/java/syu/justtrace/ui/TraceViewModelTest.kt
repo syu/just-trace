@@ -57,6 +57,17 @@ class TraceViewModelTest {
     }
 
     @Test
+    fun aPinchZoomsTheCameraAsFarAsItGoes() {
+        model.cameraReady(CameraAbilities(minZoom = 0.5f, maxZoom = 8f))
+        model.zoomBy(2f)
+        assertEquals(2f, model.zoomRatio, 0.0001f)
+        model.zoomBy(10f)
+        assertEquals(8f, model.zoomRatio, 0.0001f)
+        model.zoomBy(0.01f)
+        assertEquals(0.5f, model.zoomRatio, 0.0001f)
+    }
+
+    @Test
     fun undoBringsBackEachPlaceInTurn() {
         model.changePlacement { it.turnedBy(1) }
         model.changePlacement { it.copy(offset = Offset(0.1f, 0f)) }

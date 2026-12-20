@@ -20,7 +20,10 @@ import org.junit.Test
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Real one- and two-finger touches on the picture. The calculation itself is in PlacementTest. */
+/**
+ * Real one- and two-finger touches on the picture and beside it. The calculation itself is in
+ * PlacementTest.
+ */
 class OverlayGestureTest {
 
     @get:Rule
@@ -28,6 +31,7 @@ class OverlayGestureTest {
 
     private var placement by mutableStateOf(Placement())
     private var locked by mutableStateOf(false)
+    private var cameraZoom = 1f
 
     @Before
     fun showPicture() {
@@ -40,6 +44,7 @@ class OverlayGestureTest {
                 warp = { null },
                 locked = locked,
                 onPlacementChange = { _, change -> placement = change(placement) },
+                onCameraZoom = { cameraZoom *= it },
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("picture")
@@ -96,6 +101,26 @@ class OverlayGestureTest {
         assertEquals(0f, placement.twist, 0f)
         // Growing around fingers on the right pushes the picture's centre to the left
         assertEquals(-0.25f * (placement.zoom - 1), placement.offset.x, 0.02f)
+        assertEquals(1f, cameraZoom, 0f)
+    }
+
+    @Test
+    fun pinchBesideThePictureZoomsTheCamera() {
+        // The square picture is 0.6 of the width across, in the middle of a taller screen
+        touch { twoFingers(Offset(centerX, height * 0.1f), width * 0.1f, width * 0.2f, degrees = 30f) }
+        assertTrue("camera zoom $cameraZoom", cameraZoom in 1.5f..2f)
+        assertEquals(Placement(), placement)
+    }
+
+    @Test
+    fun oneFingerBesideThePictureStillDragsIt() {
+        touch {
+            down(Offset(centerX, height * 0.1f))
+            repeat(20) { moveBy(Offset(width * 0.01f, 0f)) }
+            up()
+        }
+        assertTrue("offset ${placement.offset}", placement.offset.x > 0.1f)
+        assertEquals(1f, cameraZoom, 0f)
     }
 
     @Test

@@ -119,4 +119,19 @@ class PlacementTest {
         val edge = toFlat.map(Offset(1f, 0f)) - toFlat.map(Offset.Zero)
         assertEquals(10f - 90f, Math.toDegrees(atan2(edge.y, edge.x).toDouble()).toFloat(), 0.01f)
     }
+
+    @Test
+    fun aPictureCoversOnlyThePointsItIsDrawnOver() {
+        // Turned upright, the 200 x 400 picture is drawn 2.5 times as large: 500 x 1000 pixels,
+        // around a centre 100 pixels right of the screen's
+        val picture = Size(400f, 200f)
+        val placement = Placement(offset = Offset(0.1f, 0f), quarterTurns = 1)
+        fun covers(x: Float, y: Float) = placement.covers(Offset(x, y), screen, picture, 0.5f)
+        assertTrue(covers(600f, 1000f))
+        assertTrue(covers(840f, 1490f))
+        assertTrue(covers(360f, 510f))
+        assertFalse(covers(860f, 1000f))
+        assertFalse(covers(340f, 1000f))
+        assertFalse(covers(600f, 1510f))
+    }
 }

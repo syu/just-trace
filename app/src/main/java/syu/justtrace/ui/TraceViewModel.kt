@@ -172,6 +172,11 @@ class TraceViewModel : ViewModel() {
 
     var zoomRatio by mutableStateOf(1f)
 
+    /** Zooms the camera [change] times further, as far as it goes, as a pinch does. */
+    fun zoomBy(change: Float) {
+        zoomRatio = (zoomRatio * change).coerceIn(zoomRange)
+    }
+
     var flashlight by mutableStateOf(false)
     var focusLocked by mutableStateOf(false)
 

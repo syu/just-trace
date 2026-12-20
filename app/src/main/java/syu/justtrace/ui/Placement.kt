@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Matrix
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -96,6 +97,15 @@ data class Placement(
             zoom = newZoom.coerceIn(MIN_ZOOM, MAX_ZOOM),
             twist = angle * direction
         )
+    }
+
+    /**
+     * Whether a [picture] of that size, as drawn on a [screen] for [fit], covers [point] of the
+     * flat view, in pixels from the top left.
+     */
+    fun covers(point: Offset, screen: Size, picture: Size, fit: Float): Boolean {
+        val local = toFlatView(screen).inverse().map(point - screen.center) / scaleOn(screen, picture, fit)
+        return abs(local.x) <= picture.width / 2 && abs(local.y) <= picture.height / 2
     }
 
     private fun centreOn(screen: Size) = Offset(offset.x * screen.width, offset.y * screen.height)
