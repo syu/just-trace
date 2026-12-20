@@ -78,14 +78,24 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
     // While the paper is looked for, the button that started it waits
     var lookingForPaper by remember { mutableStateOf(false) }
-    fun fitToPaper() {
+    // A tap on Paper says why the sheet wasn't found. A new picture is fitted only if a sheet is
+    // in view, without a word otherwise, once the camera is back from the picture picker.
+    fun fitToPaper(newPicture: Boolean = false) {
         lookingForPaper = true
         scope.launch {
-            when (val look = lookForPaper(frames, model.camera.focalShare)) {
+            val wait = if (newPicture) CAMERA_START_MILLIS else 0L
+            when (val look = lookForPaper(frames, model.camera.focalShare, wait)) {
                 is PaperLook.Seen -> model.fitToPaper(look.sheet)
-                is PaperLook.Unseen -> Toast.makeText(context, look.message, Toast.LENGTH_LONG).show()
+                is PaperLook.Unseen ->
+                    if (!newPicture) Toast.makeText(context, look.message, Toast.LENGTH_LONG).show()
             }
         }.invokeOnCompletion { lookingForPaper = false }
+    }
+    LaunchedEffect(model.paperFitPending) {
+        if (model.paperFitPending) {
+            model.paperFitStarted()
+            fitToPaper(newPicture = true)
+        }
     }
 
     Box(
@@ -141,11 +151,14 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             ControlPanel(
                 model = model,
                 onOpenImage = { imagePicker.launch("image/*") },
-                onFitToPaper = if (lookingForPaper) null else ::fitToPaper
+                onFitToPaper = if (lookingForPaper) null else { { fitToPaper() } }
             )
         }
     }
 }
+
+// How long a new picture waits for the camera to show a frame before it is fitted to the paper
+private const val CAMERA_START_MILLIS = 3000L
 
 /** Stops the screen from turning off while this is shown. */
 @Composable

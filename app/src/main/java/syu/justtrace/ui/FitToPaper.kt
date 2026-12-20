@@ -7,12 +7,16 @@ import androidx.compose.ui.geometry.center
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.scale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import syu.justtrace.R
 import kotlin.math.roundToInt
 
 // The sheet is looked for in a copy of the frame this many pixels on its long side
 private const val SEARCH_SIZE = 320
+
+// How often the camera is asked again for a frame, while waiting for one
+private const val FRAME_POLL_MILLIS = 100L
 
 /** What looking for the sheet of paper in the camera's view gave. */
 internal sealed interface PaperLook {
@@ -22,10 +26,18 @@ internal sealed interface PaperLook {
 
 /**
  * Looks for the sheet of paper in the frame [frames] gives now, seen by a camera whose focal
- * length is [focalShare] as in [focalInView].
+ * length is [focalShare] as in [focalInView]. If the camera shows no frame yet, as just after it
+ * opens, it is given up to [waitMillis] to show one.
  */
-internal suspend fun lookForPaper(frames: PreviewFrames, focalShare: Float): PaperLook {
-    val frame = frames.grab() ?: return PaperLook.Unseen(R.string.paper_no_camera)
+internal suspend fun lookForPaper(frames: PreviewFrames, focalShare: Float, waitMillis: Long = 0): PaperLook {
+    var frame = frames.grab()
+    var waited = 0L
+    while (frame == null && waited < waitMillis) {
+        delay(FRAME_POLL_MILLIS)
+        waited += FRAME_POLL_MILLIS
+        frame = frames.grab()
+    }
+    if (frame == null) return PaperLook.Unseen(R.string.paper_no_camera)
     return withContext(Dispatchers.Default) { lookForSheet(frame, focalShare) }
 }
 

@@ -108,6 +108,17 @@ class TraceViewModel : ViewModel() {
         placement = placement.fittedTo(sheet.size, sheet.centre, sheet.angle, sheet.view, picture, fit)
     }
 
+    /**
+     * True from when a picture opens until [paperFitStarted]: the picture is fitted to the sheet
+     * of paper in view, if there is one.
+     */
+    var paperFitPending by mutableStateOf(false)
+        private set
+
+    fun paperFitStarted() {
+        paperFitPending = false
+    }
+
     /** While true, touching the picture doesn't move, resize or turn it, and [measuresTilt] stops. */
     var locked by mutableStateOf(false)
 
@@ -160,6 +171,7 @@ class TraceViewModel : ViewModel() {
             placement = Placement()
             locked = false
             openPanel = Panel.OPACITY
+            paperFitPending = true
         }
     }
 
