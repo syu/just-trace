@@ -88,6 +88,19 @@ class TraceViewModelTest {
     }
 
     @Test
+    fun resetPutsEverythingBackAndIsUndoneAtOnce() {
+        val moved = Placement(offset = Offset(0.1f, 0f), zoom = 2f, quarterTurns = 1, flipVertical = true)
+        model.changePlacement { moved }
+        model.tiltByHand(10f)
+        model.reset()
+        assertEquals(Placement(), model.placement)
+        assertTrue(model.autoTilt)
+        model.undo()
+        assertEquals(moved, model.placement)
+        assertEquals(Slant.forward(10f), model.slant)
+    }
+
+    @Test
     fun aLockedPictureIsNotUndone() {
         model.changePlacement { it.turnedBy(1) }
         model.locked = true

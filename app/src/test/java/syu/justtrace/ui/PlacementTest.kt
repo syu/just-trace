@@ -75,21 +75,6 @@ class PlacementTest {
         assertEquals(0.1f, Placement().fingers(zoom = 0.001f).zoom, 0.0001f)
     }
 
-    @Test
-    fun centredKeepsRotationAndMirroring() {
-        val moved = Placement(offset = Offset(0.2f, 0f), zoom = 2f, twist = 5f, flipVertical = true)
-        assertTrue(moved.isMoved)
-        assertEquals(Placement(twist = 5f, flipVertical = true), moved.centred())
-        assertFalse(moved.centred().isMoved)
-    }
-
-    @Test
-    fun unturnedKeepsPositionAndSize() {
-        val turned = Placement(zoom = 2f, quarterTurns = 1, twist = 5f, flipVertical = true)
-        assertTrue(turned.isTurned)
-        assertEquals(Placement(zoom = 2f), turned.unturned())
-        assertFalse(turned.unturned().isTurned)
-    }
 
     @Test
     fun theFlatViewTurnsThenMirrorsThenMovesThePicture() {

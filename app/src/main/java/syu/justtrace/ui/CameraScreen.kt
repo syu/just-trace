@@ -97,23 +97,23 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             paperMessage = null
         }
     }
-    // A tap on Paper says why the sheet wasn't found. A new picture is fitted only if a sheet is
-    // in view, without a word otherwise, once the camera is back from the picture picker.
-    fun fitToPaper(newPicture: Boolean = false) {
+    // A tap on Paper says why the sheet wasn't found. A new picture, once the camera is back from
+    // the picture picker, and a reset picture are fitted only if a sheet is in view, without a word
+    // otherwise. A reset is undone together with its fit.
+    fun fitToPaper(quietly: Boolean = false, wait: Long = 0L, undoable: Boolean = true) {
         lookingForPaper = true
         paperMessage = null
         scope.launch {
-            val wait = if (newPicture) CAMERA_START_MILLIS else 0L
             when (val look = lookForPaper(frames, model.camera.focalShare, wait)) {
-                is PaperLook.Seen -> model.fitToPaper(look.sheet)
-                is PaperLook.Unseen -> if (!newPicture) paperMessage = look.message
+                is PaperLook.Seen -> model.fitToPaper(look.sheet, undoable)
+                is PaperLook.Unseen -> if (!quietly) paperMessage = look.message
             }
         }.invokeOnCompletion { lookingForPaper = false }
     }
     LaunchedEffect(model.paperFitPending) {
         if (model.paperFitPending) {
             model.paperFitStarted()
-            fitToPaper(newPicture = true)
+            fitToPaper(quietly = true, wait = CAMERA_START_MILLIS)
         }
     }
 
@@ -182,7 +182,13 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             ControlPanel(
                 model = model,
                 onOpenImage = { imagePicker.launch("image/*") },
-                onFitToPaper = if (lookingForPaper) null else { { fitToPaper() } }
+                onFitToPaper = if (lookingForPaper) null else { { fitToPaper() } },
+                onReset = if (lookingForPaper) null else {
+                    {
+                        model.reset()
+                        fitToPaper(quietly = true, undoable = false)
+                    }
+                }
             )
         }
     }

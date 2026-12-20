@@ -35,9 +35,6 @@ data class Placement(
 ) {
     val rotationDegrees get() = quarterTurns * 90 + twist
 
-    val isTurned get() = this != unturned()
-    val isMoved get() = this != centred()
-
     // With a single mirror applied, the picture's own rotation runs the other way than it looks
     // on the screen
     private val direction get() = if (flipHorizontal != flipVertical) -1 else 1
@@ -109,12 +106,6 @@ data class Placement(
     }
 
     private fun centreOn(screen: Size) = Offset(offset.x * screen.width, offset.y * screen.height)
-
-    /** In the middle of the screen at the normal size. */
-    fun centred() = copy(offset = Offset.Zero, zoom = 1f)
-
-    /** Without rotation and mirroring. */
-    fun unturned() = copy(quarterTurns = 0, twist = 0f, flipHorizontal = false, flipVertical = false)
 
     /**
      * Takes a point of the picture, from its centre at the size it is drawn, to the flat view of a

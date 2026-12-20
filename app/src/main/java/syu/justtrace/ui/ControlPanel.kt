@@ -72,6 +72,7 @@ fun ControlPanel(
     model: TraceViewModel,
     onOpenImage: () -> Unit,
     onFitToPaper: (() -> Unit)?,
+    onReset: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
@@ -110,7 +111,7 @@ fun ControlPanel(
                     .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
             ) {
                 OutlineSection(model, visible = model.openPanel == Panel.OUTLINE)
-                TurnSection(model, visible = model.openPanel == Panel.TURN, onFitToPaper)
+                TurnSection(model, visible = model.openPanel == Panel.TURN, onFitToPaper, onReset)
                 ButtonRow(model, onOpenImage)
             }
         }
@@ -273,15 +274,18 @@ private fun ColumnScope.OutlineSection(model: TraceViewModel, visible: Boolean) 
 }
 
 @Composable
-private fun ColumnScope.TurnSection(model: TraceViewModel, visible: Boolean, onFitToPaper: (() -> Unit)?) {
+private fun ColumnScope.TurnSection(
+    model: TraceViewModel,
+    visible: Boolean,
+    onFitToPaper: (() -> Unit)?,
+    onReset: (() -> Unit)?
+) {
     // Only what is shown here, so moving the picture doesn't update this section all the time
     val degrees by remember(model) {
         derivedStateOf { model.placement.rotationDegrees.roundToInt().mod(360) }
     }
     val flipHorizontal by remember(model) { derivedStateOf { model.placement.flipHorizontal } }
     val flipVertical by remember(model) { derivedStateOf { model.placement.flipVertical } }
-    val turned by remember(model) { derivedStateOf { model.placement.isTurned } }
-    val moved by remember(model) { derivedStateOf { model.placement.isMoved } }
     val label = when {
         flipHorizontal && flipVertical -> R.string.rotation_value_mirrored_both
         flipHorizontal -> R.string.rotation_value_mirrored_horizontally
@@ -315,15 +319,9 @@ private fun ColumnScope.TurnSection(model: TraceViewModel, visible: Boolean, onF
             )
             IconControl(
                 icon = CenterIcon,
-                description = stringResource(R.string.reset_position_and_size),
-                enabled = moved,
-                onClick = { model.changePlacement(change = Placement::centred) }
-            )
-            IconControl(
-                icon = RefreshIcon,
-                description = stringResource(R.string.reset_flip_and_rotation),
-                enabled = turned,
-                onClick = { model.changePlacement(change = Placement::unturned) }
+                description = stringResource(R.string.reset_picture),
+                enabled = onReset != null,
+                onClick = { onReset?.invoke() }
             )
         }
         TiltSlider(model, onFitToPaper)

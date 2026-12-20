@@ -131,13 +131,25 @@ class TraceViewModel : ViewModel() {
     }
 
     /**
+     * Puts the picture back as a new one starts: in the middle at its normal size, not turned or
+     * mirrored, with the measured tilt. [undo] brings all of it back at once, including a paper
+     * fit that follows with [fitToPaper] and `undoable = false`. Nothing changes while [locked].
+     */
+    fun reset() {
+        if (locked) return
+        rememberForUndo(withTilt = true)
+        placement = Placement()
+        measureTilt()
+    }
+
+    /**
      * Takes the tilt from the [sheet] found on the screen, and fits the picture to the sheet.
      * Nothing changes while [locked].
      */
-    internal fun fitToPaper(sheet: SheetFit) {
+    internal fun fitToPaper(sheet: SheetFit, undoable: Boolean = true) {
         if (locked) return
         val image = shownImage ?: return
-        rememberForUndo(withTilt = true)
+        if (undoable) rememberForUndo(withTilt = true)
         tiltSource = TiltSource.PAPER
         manualSlant = sheet.slant
         val picture = Size(image.width.toFloat(), image.height.toFloat())

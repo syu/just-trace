@@ -34,8 +34,7 @@
     <string name="flip_vertically">Flip Vertically</string>
     <string name="rotate_left">Rotate Left</string>
     <string name="rotate_right">Rotate Right</string>
-    <string name="reset_flip_and_rotation">Reset Flip and Rotation</string>
-    <string name="reset_position_and_size">Reset Position and Size</string>
+    <string name="reset_picture">Reset Picture</string>
     <string name="outline_off">Off</string>
     <string name="turn_outline_off">Turn outline off</string>
     <string name="tilt_auto">Auto</string>
