@@ -1,6 +1,9 @@
 package syu.justtrace.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Matrix
+import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -11,6 +14,13 @@ import kotlin.math.sin
  * their centre at the origin, in pixels. (Looking straight down from the camera's own spot would
  * only move and enlarge the flat view, which the picture's own position and size take care of.)
  */
+
+/** The furthest the tilt slider goes, in degrees either way. */
+const val MAX_TILT = 40f
+
+// The horizon, where the far paper ends up, stays at least this many half view heights away from
+// the middle
+private const val HORIZON_MARGIN = 1.25f
 
 /**
  * Turns the flat view into the view of a camera tilted by [degrees], whose focal length is
@@ -29,3 +39,52 @@ internal fun tiltMatrix(degrees: Float, focal: Float): Matrix {
         values[Matrix.Perspective1] = (-sin(radians) / focal).toFloat()
     }
 }
+
+/**
+ * [degrees] of tilt, limited so that the horizon stays well beyond the edge of a view of [size]
+ * whose focal length is [focal]. A wide lens at a steep tilt would otherwise show the horizon, and
+ * the flat view behind it would have no place on the screen.
+ */
+internal fun usableTilt(degrees: Float, focal: Float, size: Size): Float {
+    val steepest = Math.toDegrees(atan(focal / (size.height / 2 * HORIZON_MARGIN).toDouble()))
+    val limit = minOf(MAX_TILT, steepest.toFloat())
+    return degrees.coerceIn(-limit, limit)
+}
+
+/**
+ * The part of the flat view that [warp] shows on a view of [size], as its corners clockwise from
+ * the top left. Anything drawn outside it is off the screen, or even behind the camera. The warp's
+ * tilt must keep the horizon off the view, as [usableTilt] makes sure, or the corners are wrong.
+ */
+internal fun shownPartOfFlatView(warp: Matrix, size: Size): List<Offset> {
+    val flat = Matrix().apply {
+        setFrom(warp)
+        invert()
+    }
+    val x = size.width / 2
+    val y = size.height / 2
+    return listOf(Offset(-x, -y), Offset(x, -y), Offset(x, y), Offset(-x, y)).map(flat::map)
+}
+
+/**
+ * The part of this convex polygon inside the convex polygon [clip], which goes clockwise on the
+ * screen, or an empty list if there is none.
+ */
+internal fun List<Offset>.clippedTo(clip: List<Offset>): List<Offset> =
+    clip.indices.fold(this) { polygon, i ->
+        val from = clip[i]
+        val edge = clip[(i + 1) % clip.size] - from
+        val inside = polygon.map { cross(edge, it - from) >= 0 }
+        buildList {
+            for (j in polygon.indices) {
+                val next = (j + 1) % polygon.size
+                if (inside[j]) add(polygon[j])
+                if (inside[j] != inside[next]) {
+                    val along = polygon[next] - polygon[j]
+                    add(polygon[j] + along * (cross(edge, from - polygon[j]) / cross(edge, along)))
+                }
+            }
+        }
+    }
+
+private fun cross(a: Offset, b: Offset) = a.x * b.y - a.y * b.x

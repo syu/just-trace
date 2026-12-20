@@ -1,15 +1,19 @@
 package syu.justtrace.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Matrix
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.tan
 
 private const val TILT = 20f
 private const val FOCAL = 1000f
+// The Galaxy S24's focal length at 1x, in pixels of its 1080 x 2340 screen
+private const val S24_FOCAL = 1549f
 
 class TiltTest {
 
@@ -63,11 +67,72 @@ class TiltTest {
         // from its centre: 815 px wide at the top, 990 px at the bottom, 1123 px tall. The camera
         // reports a 5.4 mm lens on an 8.16 mm wide sensor, so 1549 px on this screen. A 14.7
         // degree tilt turns the sheet back into a rectangle of its shape.
-        val flat = tiltMatrix(14.7f, focal = 1549f).apply { invert() }
+        val flat = tiltMatrix(14.7f, S24_FOCAL).apply { invert() }
         val topLeft = flat.map(Offset(-407.5f, -665f))
         val bottomLeft = flat.map(Offset(-495f, 458f))
         assertEquals(topLeft.x, bottomLeft.x, 2f)
         val aspect = (bottomLeft.y - topLeft.y) / (-2 * bottomLeft.x)
         assertEquals(8f / 6f, aspect, 0.02f)
+    }
+
+    private val s24Screen = Size(1080f, 2340f)
+    private val smallScreen = Size(200f, 400f)
+
+    @Test
+    fun aModestTiltIsUsedAsItIs() {
+        assertEquals(15f, usableTilt(15f, S24_FOCAL, s24Screen), 0f)
+        assertEquals(-15f, usableTilt(-15f, S24_FOCAL, s24Screen), 0f)
+    }
+
+    @Test
+    fun theTiltStaysWithinTheSlidersRange() {
+        assertEquals(MAX_TILT, usableTilt(70f, S24_FOCAL, s24Screen), 0f)
+    }
+
+    @Test
+    fun aWideLensKeepsTheHorizonOffTheScreen() {
+        // The S24 at 0.6x: at 40 degrees the horizon would be 1107 px above the middle, inside
+        // the screen's 1170
+        val focal = S24_FOCAL * 0.6f
+        val tilt = usableTilt(40f, focal, s24Screen)
+        val horizon = focal / tan(Math.toRadians(tilt.toDouble()))
+        assertEquals(1.25 * 1170, horizon, 1.0)
+    }
+
+    @Test
+    fun withoutTiltTheWholeScreenIsShown() {
+        val shown = shownPartOfFlatView(tiltMatrix(0f, FOCAL), smallScreen)
+        assertEquals(listOf(Offset(-100f, -200f), Offset(100f, -200f), Offset(100f, 200f), Offset(-100f, 200f)), shown)
+    }
+
+    @Test
+    fun aTiltedScreenShowsMoreOfTheFarPaper() {
+        val shown = shownPartOfFlatView(tilted, smallScreen)
+        val (topLeft, topRight, bottomRight, bottomLeft) = shown
+        assertTrue(topRight.x - topLeft.x > bottomRight.x - bottomLeft.x)
+        // And the warp takes those corners back to the screen's
+        assertMaps(Offset(-100f, -200f), tilted, topLeft)
+        assertMaps(Offset(100f, 200f), tilted, bottomRight)
+    }
+
+    private val square = listOf(Offset(0f, 0f), Offset(10f, 0f), Offset(10f, 10f), Offset(0f, 10f))
+    private val across = listOf(Offset(5f, 2f), Offset(15f, 2f), Offset(15f, 8f), Offset(5f, 8f))
+
+    @Test
+    fun aPolygonInsideTheClipStaysAsItIs() {
+        val inner = listOf(Offset(2f, 2f), Offset(8f, 2f), Offset(8f, 8f), Offset(2f, 8f))
+        assertEquals(inner, inner.clippedTo(square))
+    }
+
+    @Test
+    fun aPolygonAcrossTheClipIsCutAtItsEdge() {
+        val cut = across.clippedTo(square)
+        assertEquals(listOf(Offset(5f, 2f), Offset(10f, 2f), Offset(10f, 8f), Offset(5f, 8f)), cut)
+    }
+
+    @Test
+    fun aPolygonOutsideTheClipLeavesNothing() {
+        val outside = listOf(Offset(20f, 20f), Offset(30f, 20f), Offset(30f, 30f))
+        assertTrue(outside.clippedTo(square).isEmpty())
     }
 }
