@@ -110,6 +110,36 @@ class TraceViewModelTest {
     }
 
     @Test
+    fun lockingThePictureHoldsTheFocusUntilItIsUnlocked() {
+        model.cameraReady(CameraAbilities(canHoldFocus = true, canLockFocus = true))
+        assertFalse(model.holdsFocus)
+        model.locked = true
+        assertTrue(model.holdsFocus)
+        assertFalse(model.focusLocked)
+        model.locked = false
+        assertFalse(model.holdsFocus)
+    }
+
+    @Test
+    fun unlockingThePictureKeepsTheFocusLockThatWasOn() {
+        model.cameraReady(CameraAbilities(canHoldFocus = true, canLockFocus = true))
+        model.focusLocked = true
+        model.locked = true
+        model.locked = false
+        assertTrue(model.holdsFocus)
+    }
+
+    @Test
+    fun lockingThePictureDoesNotMakeTheCameraFocusAgain() {
+        // This lens can't be held where it is: it can only focus once more and stay there
+        model.cameraReady(CameraAbilities(canLockFocus = true))
+        model.locked = true
+        assertFalse(model.holdsFocus)
+        model.focusLocked = true
+        assertTrue(model.holdsFocus)
+    }
+
+    @Test
     fun unlockingShowsThePanelThatWasHidden() {
         model.showControls(false)
         model.locked = true

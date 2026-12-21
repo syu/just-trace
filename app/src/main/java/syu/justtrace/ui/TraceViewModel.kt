@@ -168,8 +168,9 @@ class TraceViewModel : ViewModel() {
     }
 
     /**
-     * While true, touching the picture doesn't move, resize or turn it, [measuresTilt] stops, and
-     * only the button that unlocks it is shown. Unlocking shows the bottom panel again.
+     * While true, touching the picture doesn't move, resize or turn it, [measuresTilt] stops, the
+     * camera [holdsFocus], and only the button that unlocks it is shown. Unlocking shows the
+     * bottom panel again.
      */
     var locked: Boolean
         get() = lockState
@@ -191,6 +192,14 @@ class TraceViewModel : ViewModel() {
 
     var flashlight by mutableStateOf(false)
     var focusLocked by mutableStateOf(false)
+
+    /**
+     * Whether the camera keeps its focus now: with the focus lock, and while the picture is
+     * [locked], so that the hand that draws doesn't change the focus. The picture's lock only
+     * holds a lens that can stay where it is: any other would focus again first, which can leave
+     * plain paper blurred.
+     */
+    val holdsFocus get() = focusLocked || locked && camera.canHoldFocus
 
     /** What the camera can do; known once it is open. */
     var camera by mutableStateOf(CameraAbilities())

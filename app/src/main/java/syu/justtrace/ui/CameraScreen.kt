@@ -126,7 +126,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
         CameraPreview(
             zoom = { shownZoom.value },
             flashlight = model.flashlight,
-            focusLocked = model.focusLocked,
+            focusLocked = model.holdsFocus,
             onCameraReady = model::cameraReady,
             onWorkingChange = { model.cameraWorks = it },
             frames = frames,
