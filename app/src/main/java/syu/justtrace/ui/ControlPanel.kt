@@ -294,13 +294,14 @@ private fun ColumnScope.TurnSection(
     }
     val flipHorizontal by remember(model) { derivedStateOf { model.placement.flipHorizontal } }
     val flipVertical by remember(model) { derivedStateOf { model.placement.flipVertical } }
-    val label = when {
+    val rotation = when {
         flipHorizontal && flipVertical -> R.string.rotation_value_mirrored_both
         flipHorizontal -> R.string.rotation_value_mirrored_horizontally
         flipVertical -> R.string.rotation_value_mirrored_vertically
         else -> R.string.rotation_value
     }
-    Section(visible, stringResource(label, degrees)) {
+    // The rotation shares the tilt's line, under the buttons, to leave more of the screen free
+    Section(visible) {
         ControlRow {
             ToggleControl(
                 icon = FlipIcon,
@@ -332,7 +333,7 @@ private fun ColumnScope.TurnSection(
                 onClick = { onReset?.invoke() }
             )
         }
-        TiltSlider(model, onFitToPaper)
+        TiltSlider(model, onFitToPaper, rotation = stringResource(rotation, degrees))
     }
 }
 
@@ -340,10 +341,10 @@ private fun ColumnScope.TurnSection(
  * The camera's tilt. The Auto button has the phone measure it; the slider sets it by hand: right
  * of the middle the top of the paper is further away, left of it the bottom, and the middle itself
  * turns the slant off. While the tilt is measured or taken from the paper, which may lean it to a
- * side, the slider shows its forward part.
+ * side, the slider shows its forward part. The line above it starts with the picture's [rotation].
  */
 @Composable
-private fun TiltSlider(model: TraceViewModel, onFitToPaper: (() -> Unit)?) {
+private fun TiltSlider(model: TraceViewModel, onFitToPaper: (() -> Unit)?, rotation: String) {
     val auto = model.autoTilt
     val slant = model.slant
     val tilt = slant.forwardTilt
@@ -355,7 +356,10 @@ private fun TiltSlider(model: TraceViewModel, onFitToPaper: (() -> Unit)?) {
         tilt > 0f -> stringResource(R.string.tilt_value_top, degrees)
         else -> stringResource(R.string.tilt_value_bottom, degrees)
     }
-    SectionLabel(label, Modifier.padding(top = 8.dp, bottom = 8.dp))
+    SectionLabel(
+        stringResource(R.string.rotation_and_tilt, rotation, label),
+        Modifier.padding(top = 8.dp, bottom = 8.dp)
+    )
     Row(verticalAlignment = Alignment.CenterVertically) {
         PillButton(
             text = stringResource(R.string.tilt_auto),
@@ -381,12 +385,15 @@ private fun TiltSlider(model: TraceViewModel, onFitToPaper: (() -> Unit)?) {
     }
 }
 
-/** A part of the panel that opens above the buttons, under a line showing its current value. */
+/**
+ * A part of the panel that opens above the buttons, under a line showing its current value if it
+ * has a [label].
+ */
 @Composable
-private fun ColumnScope.Section(visible: Boolean, label: String, content: @Composable () -> Unit) {
+private fun ColumnScope.Section(visible: Boolean, label: String? = null, content: @Composable () -> Unit) {
     AnimatedVisibility(visible = visible) {
         Column {
-            SectionLabel(label, Modifier.padding(bottom = 8.dp))
+            if (label != null) SectionLabel(label, Modifier.padding(bottom = 8.dp))
             content()
             Spacer(modifier = Modifier.height(16.dp))
         }

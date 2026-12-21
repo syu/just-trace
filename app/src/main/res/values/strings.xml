@@ -56,6 +56,8 @@
     <string name="rotation_value_mirrored_horizontally">Rotation: %1$d°, mirrored horizontally</string>
     <string name="rotation_value_mirrored_vertically">Rotation: %1$d°, mirrored vertically</string>
     <string name="rotation_value_mirrored_both">Rotation: %1$d°, mirrored both ways</string>
+    <!-- The rotation, then the tilt, on one line -->
+    <string name="rotation_and_tilt">%1$s · %2$s</string>
     <string name="tilt_value_none">Camera tilt: none</string>
     <string name="tilt_value_top">Camera tilt: %1$d°, top farther away</string>
     <string name="tilt_value_bottom">Camera tilt: %1$d°, bottom farther away</string>
