@@ -53,17 +53,14 @@
     <string name="outline_value">Outline Level: %1$d</string>
     <string name="outline_value_off">Outline: Off</string>
     <string name="rotation_value">Rotation: %1$d°</string>
-    <string name="rotation_value_mirrored_horizontally">Rotation: %1$d°, mirrored horizontally</string>
-    <string name="rotation_value_mirrored_vertically">Rotation: %1$d°, mirrored vertically</string>
-    <string name="rotation_value_mirrored_both">Rotation: %1$d°, mirrored both ways</string>
-    <!-- The rotation, then the tilt, on one line -->
+    <string name="rotation_value_mirrored">Rotation: %1$d°, mirrored</string>
+    <!-- The rotation, then the tilt, on one line. Keep both short, so the line fits a phone's width. -->
     <string name="rotation_and_tilt">%1$s · %2$s</string>
-    <string name="tilt_value_none">Camera tilt: none</string>
-    <string name="tilt_value_top">Camera tilt: %1$d°, top farther away</string>
-    <string name="tilt_value_bottom">Camera tilt: %1$d°, bottom farther away</string>
-    <string name="tilt_value_auto">Camera tilt: %1$d°, measured</string>
-    <string name="tilt_value_auto_none">Camera tilt: none, measured</string>
-    <string name="tilt_value_paper">Camera tilt: %1$d°, from the paper</string>
+    <string name="tilt_value_none">Tilt: none</string>
+    <string name="tilt_value_hand">Tilt: %1$d°, by hand</string>
+    <string name="tilt_value_auto">Tilt: %1$d°, measured</string>
+    <string name="tilt_value_auto_none">Tilt: none, measured</string>
+    <string name="tilt_value_paper">Tilt: %1$d°, from paper</string>
     <string name="tilt_paper">Paper</string>
     <string name="fit_to_paper">Fit the picture to the paper</string>
     <string name="paper_no_camera">The camera isn\'t showing anything yet.</string>

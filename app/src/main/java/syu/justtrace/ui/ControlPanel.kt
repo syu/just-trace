@@ -294,12 +294,10 @@ private fun ColumnScope.TurnSection(
     }
     val flipHorizontal by remember(model) { derivedStateOf { model.placement.flipHorizontal } }
     val flipVertical by remember(model) { derivedStateOf { model.placement.flipVertical } }
-    val rotation = when {
-        flipHorizontal && flipVertical -> R.string.rotation_value_mirrored_both
-        flipHorizontal -> R.string.rotation_value_mirrored_horizontally
-        flipVertical -> R.string.rotation_value_mirrored_vertically
-        else -> R.string.rotation_value
-    }
+    // Mirrored both ways is the same as turned half way round, so it is shown that way
+    val mirrored = flipHorizontal != flipVertical
+    val shownDegrees = if (flipHorizontal && flipVertical) (degrees + 180).mod(360) else degrees
+    val rotation = if (mirrored) R.string.rotation_value_mirrored else R.string.rotation_value
     // The rotation shares the tilt's line, under the buttons, to leave more of the screen free
     Section(visible) {
         ControlRow {
@@ -333,7 +331,7 @@ private fun ColumnScope.TurnSection(
                 onClick = { onReset?.invoke() }
             )
         }
-        TiltSlider(model, onFitToPaper, rotation = stringResource(rotation, degrees))
+        TiltSlider(model, onFitToPaper, rotation = stringResource(rotation, shownDegrees))
     }
 }
 
@@ -353,8 +351,7 @@ private fun TiltSlider(model: TraceViewModel, onFitToPaper: (() -> Unit)?, rotat
         model.fittedToPaper -> stringResource(R.string.tilt_value_paper, degrees)
         degrees == 0 -> stringResource(if (auto) R.string.tilt_value_auto_none else R.string.tilt_value_none)
         auto -> stringResource(R.string.tilt_value_auto, degrees)
-        tilt > 0f -> stringResource(R.string.tilt_value_top, degrees)
-        else -> stringResource(R.string.tilt_value_bottom, degrees)
+        else -> stringResource(R.string.tilt_value_hand, degrees)
     }
     SectionLabel(
         stringResource(R.string.rotation_and_tilt, rotation, label),
