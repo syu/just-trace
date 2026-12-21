@@ -66,9 +66,8 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
         }
     }
 
-    val accent = MaterialTheme.colorScheme.primary
     LaunchedEffect(model) {
-        if (model.shownImage == null) model.openHint(drawStartHint(context, accent))
+        if (model.shownImage == null) model.openHint(drawStartHint(context))
     }
     // The message about the camera takes the place of the instructions
     val hintHidden = model.showsHint && !model.cameraWorks
