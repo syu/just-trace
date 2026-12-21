@@ -209,8 +209,11 @@ class TraceViewModel : ViewModel() {
     /** Whether the bottom panel is on the screen: shown, and the picture unlocked. */
     val controlsVisible get() = controlsShown && !locked
 
-    /** Whether the bar at the top is on the screen: it shows with the open panel. */
-    val topBarVisible get() = controlsVisible && openPanel != null
+    /**
+     * Whether the bar at the top is on the screen: it shows with the open panel, or with the
+     * instructions for the privacy policy link.
+     */
+    val topBarVisible get() = controlsVisible && (openPanel != null || showsHint)
 
     private var loading: Job? = null
 

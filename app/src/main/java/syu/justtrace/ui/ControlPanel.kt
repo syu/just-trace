@@ -172,21 +172,30 @@ private fun UnlockButton(model: TraceViewModel, modifier: Modifier = Modifier) {
 /**
  * The bar along the top of the screen, so a slider can be used while the panel below is open: the
  * camera's zoom, flashlight and focus lock with the Turn panel, and the picture's opacity with the
- * Outline panel. With no panel open there is no bar. Swiping it up hides both bars.
+ * Outline panel. With no panel open it only holds the privacy policy link, while the instructions
+ * are shown, and otherwise there is no bar. Swiping it up hides both bars.
  */
 @Composable
 fun TopBar(model: TraceViewModel, modifier: Modifier = Modifier) {
-    // One bar for each panel, so a bar keeps what it shows while it slides away
+    // One bar for each use, so a bar keeps what it shows while it slides away
+    val shown = model.controlsVisible
     Box(modifier = modifier) {
-        TopBarFor(model, Panel.TURN) { ZoomControl(model) }
-        TopBarFor(model, Panel.OUTLINE) { OpacityControl(model) }
+        TopBarPart(model, shown && model.openPanel == Panel.TURN) { ZoomControl(model) }
+        TopBarPart(model, shown && model.openPanel == Panel.OUTLINE) { OpacityControl(model) }
+        TopBarPart(model, shown && model.openPanel == null && model.showsHint) {
+            PrivacyPolicyLink(Modifier.align(Alignment.End))
+        }
     }
 }
 
 @Composable
-private fun TopBarFor(model: TraceViewModel, panel: Panel, content: @Composable () -> Unit) {
+private fun TopBarPart(
+    model: TraceViewModel,
+    visible: Boolean,
+    content: @Composable ColumnScope.() -> Unit
+) {
     AnimatedVisibility(
-        visible = model.controlsVisible && model.openPanel == panel,
+        visible = visible,
         enter = slideInVertically(initialOffsetY = { -it }),
         exit = slideOutVertically(targetOffsetY = { -it })
     ) {

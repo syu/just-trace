@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -169,15 +168,6 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             ) {
                 if (!model.cameraWorks) CameraProblem(Modifier.align(Alignment.Center))
                 paperMessage?.let { PaperMessage(it, Modifier.align(Alignment.TopCenter)) }
-                if (model.showsHint && !model.topBarVisible) {
-                    // In the top bar's place, while there is none. Dark behind it, or it can't be
-                    // read over white paper.
-                    PrivacyPolicyLink(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .background(TextBackdrop, CircleShape)
-                    )
-                }
             }
             ControlPanel(
                 model = model,
