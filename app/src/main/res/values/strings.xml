@@ -66,7 +66,7 @@
     <string name="fit_to_paper">Fit the picture to the paper</string>
     <string name="paper_no_camera">The camera isn\'t showing anything yet.</string>
     <string name="paper_not_found">No sheet found. Put the paper on a darker surface.</string>
-    <string name="paper_cut_off">Move the phone so the whole sheet is in view.</string>
+    <string name="paper_cut_off">Move the phone or zoom out so the whole sheet is in view.</string>
     <string name="paper_not_four_sided">Can\'t see all four edges of the sheet.</string>
     <string name="paper_too_steep">Too steep an angle. Hold the phone more above the paper.</string>
 </resources>
