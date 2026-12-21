@@ -169,12 +169,12 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             ) {
                 if (!model.cameraWorks) CameraProblem(Modifier.align(Alignment.Center))
                 paperMessage?.let { PaperMessage(it, Modifier.align(Alignment.TopCenter)) }
-                if (model.showsHint) {
-                    // Dark behind it, or it can't be read over white paper. At the bottom, as the
-                    // instructions' title is just below the top bar.
+                if (model.showsHint && !model.topBarVisible) {
+                    // In the top bar's place, while there is none. Dark behind it, or it can't be
+                    // read over white paper.
                     PrivacyPolicyLink(
                         Modifier
-                            .align(Alignment.BottomEnd)
+                            .align(Alignment.TopEnd)
                             .background(TextBackdrop, CircleShape)
                     )
                 }
