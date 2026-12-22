@@ -2,13 +2,18 @@
 
 An Android app that shows a picture over the camera view, so you can copy it onto paper by hand.
 Put the phone on a stand above the paper, open a picture and draw while watching the screen.
+The phone can lean, up to about 40°: the app corrects the picture, so the drawing keeps its proportions.
 
 ## Features
 
 - Opens any picture on the phone, with adjustable opacity
 - Outline mode that shows only the lines of the picture, so the paper stays visible
+- Tilt correction for a phone that doesn't look straight down: measured by the phone, or set by hand
+- Fit to paper: finds the sheet in the camera view and fits the picture to its size, angle and tilt.
+  It needs the whole sheet in view, on a darker surface
 - Move, resize and turn the picture with your fingers; rotate by 90°, flip or reset it with buttons
-- Lock that keeps the picture in place while you draw
+- Undo for changes to the picture's place
+- Lock that keeps the picture in place while you draw, and hides the other controls
 - Camera zoom, flashlight and focus lock, where the phone's camera supports them
 - Keeps the screen on, and keeps the picture and settings when the phone is turned
 
