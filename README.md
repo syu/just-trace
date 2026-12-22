@@ -49,3 +49,14 @@ Built with Kotlin, Jetpack Compose, Material 3 and CameraX.
 - [Privacy policy](https://syu.github.io/just-trace/privacy/)
 - Questions and problems: simpleyetuseful.dev+support@gmail.com
 - Website: [simpleyetuseful.com](http://simpleyetuseful.com)
+
+## Licence
+
+Copyright © 2026 Simple Yet Useful
+
+Just Trace is free software under the [GNU General Public License, version 3](LICENSE). You may use,
+change and share it, also for money. If you distribute it, changed or not, you must offer the source
+code under the same licence. It comes without any warranty.
+
+The licence gives no trademark rights to the name "Just Trace" or its icon. Please publish changed
+versions under another name and icon.
