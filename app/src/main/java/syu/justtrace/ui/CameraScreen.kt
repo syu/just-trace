@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -32,11 +33,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -45,8 +50,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import syu.justtrace.R
 
@@ -115,6 +123,21 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
         }
     }
 
+    // The space the bars leave free. While they are hidden or the picture is locked, the last one
+    // stays, so the picture doesn't move.
+    var measuredSpace by remember { mutableStateOf<ClearSpace?>(null) }
+    LaunchedEffect(model) {
+        snapshotFlow { measuredSpace.takeIf { model.controlsVisible } }.filterNotNull().collectLatest { space ->
+            val last = model.clearSpace
+            if (last?.screen == space.screen) {
+                animate(0f, 1f) { part, _ -> model.clearSpace = last.towards(space, part) }
+            } else {
+                model.clearSpace = space
+            }
+        }
+    }
+    val statusBar = WindowInsets.safeDrawing.getTop(LocalDensity.current).toFloat()
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -152,6 +175,11 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .onGloballyPositioned {
+                        val screen = it.parentLayoutCoordinates?.size?.toSize() ?: return@onGloballyPositioned
+                        val top = it.positionInParent().y
+                        measuredSpace = ClearSpace(screen, maxOf(top, statusBar), top + it.size.height)
+                    }
                     // Below the top bar the status bar is out of the way already
                     .then(
                         if (model.topBarVisible) {

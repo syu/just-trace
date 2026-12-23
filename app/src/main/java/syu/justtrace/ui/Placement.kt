@@ -1,9 +1,11 @@
 package syu.justtrace.ui
 
+import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.util.lerp
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -118,6 +120,31 @@ data class Placement(
         rotateZ(rotationDegrees)
     }
 }
+
+/**
+ * The part of a [screen] that the bars leave free, from [top] down to [bottom], in pixels. With
+ * tall bars on a low screen nothing may be left, and [bottom] is then above [top].
+ */
+data class ClearSpace(val screen: Size, val top: Float, val bottom: Float) {
+
+    /**
+     * Where a [picture] of that size starts: at its normal size for [fit], in the middle of this
+     * space. One that is too tall for it starts at the top and reaches behind the bottom bar, but
+     * not off the screen.
+     */
+    fun startFor(picture: Size, fit: Float): Placement {
+        val height = Placement().scaleOn(screen, picture, fit) * picture.height
+        val y = (top + maxOf(0f, bottom - top - height) / 2).coerceAtMost(screen.height - height)
+        return Placement(offset = Offset(0f, (y + height / 2) / screen.height - 0.5f))
+    }
+
+    /** The space [part] of the way (0 to 1) from this one to [other], on the same screen. */
+    fun towards(other: ClearSpace, part: Float) =
+        other.copy(top = lerp(top, other.top, part), bottom = lerp(bottom, other.bottom, part))
+}
+
+/** The size of this picture in pixels. */
+internal val Bitmap.size get() = Size(width.toFloat(), height.toFloat())
 
 /** This point turned clockwise on the screen by [degrees] about the origin. */
 internal fun Offset.rotatedBy(degrees: Float): Offset {

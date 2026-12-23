@@ -48,7 +48,7 @@ internal fun searchSize(width: Int, height: Int): IntSize {
 }
 
 private fun lookForSheet(frame: PreviewFrame, focalShare: Float): PaperLook {
-    val view = Size(frame.bitmap.width.toFloat(), frame.bitmap.height.toFloat())
+    val view = frame.bitmap.size
     val size = searchSize(frame.bitmap.width, frame.bitmap.height)
     val small = frame.bitmap.scale(size.width, size.height)
     val width = small.width

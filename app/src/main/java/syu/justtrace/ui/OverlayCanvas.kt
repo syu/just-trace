@@ -59,7 +59,7 @@ fun OverlayCanvas(
     val pictureMatrix = remember { AndroidMatrix() }
     val gesture = remember { Gesture() }
     // The gesture detector below lives on through new pictures, so it reads the latest one
-    val pictureSize by rememberUpdatedState(bitmap?.let { Size(it.width.toFloat(), it.height.toFloat()) })
+    val pictureSize by rememberUpdatedState(bitmap?.size)
     val pictureFit by rememberUpdatedState(fit)
 
     Canvas(

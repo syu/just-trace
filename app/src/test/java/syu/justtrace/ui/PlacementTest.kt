@@ -106,6 +106,23 @@ class PlacementTest {
     }
 
     @Test
+    fun aPictureStartsInTheMiddleOfTheSpaceBetweenTheBars() {
+        // 500 x 500 pixels, in the 1400 pixels from 200 to 1600: 100 above the screen's middle
+        val start = ClearSpace(screen, top = 200f, bottom = 1600f).startFor(Size(100f, 100f), 0.5f)
+        assertOffset(0f, -0.05f, start)
+        assertEquals(1f, start.zoom, 0f)
+    }
+
+    @Test
+    fun aPictureTooTallForTheSpaceStartsAtItsTop() {
+        // 1000 pixels tall, from 300 to 1300
+        val tall = Size(100f, 200f)
+        assertOffset(0f, -0.1f, ClearSpace(screen, top = 300f, bottom = 900f).startFor(tall, 0.5f))
+        // Nothing is left between these bars, and the picture still ends at the screen's edge
+        assertOffset(0f, 0.25f, ClearSpace(screen, top = 1200f, bottom = 1100f).startFor(tall, 0.5f))
+    }
+
+    @Test
     fun aPictureCoversOnlyThePointsItIsDrawnOver() {
         // Turned upright, the 200 x 400 picture is drawn 2.5 times as large: 500 x 1000 pixels,
         // around a centre 100 pixels right of the screen's

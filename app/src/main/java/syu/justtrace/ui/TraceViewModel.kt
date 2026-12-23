@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.geometry.Size
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -47,9 +46,26 @@ class TraceViewModel : ViewModel() {
 
     var opacity by mutableStateOf(HINT_OPACITY)
 
+    /** The part of the screen between the bars, or null until it is known. */
+    var clearSpace: ClearSpace? by mutableStateOf(null)
+
+    /** Where the picture was put, or null while it is where it starts and follows [clearSpace]. */
+    private var moved: Placement? by mutableStateOf(null)
+
     /** Where the picture is; [changePlacement] changes it. */
-    var placement by mutableStateOf(Placement())
-        private set
+    val placement get() = moved ?: startPlacement()
+
+    /** Where the picture starts, and where [reset] puts it back. */
+    private fun startPlacement(): Placement {
+        val image = picture?.original ?: return Placement()
+        return clearSpace?.startFor(image.size, fit) ?: Placement()
+    }
+
+    /**
+     * Where the picture is now, to be kept: the user's own picture stays there when the bars
+     * change, as the paper may lie under it, while the instructions still follow them.
+     */
+    private fun keptPlacement() = if (showsHint) moved else placement
 
     /** What [undo] brings back, the latest last. */
     private val undoSteps = mutableStateListOf<UndoStep>()
@@ -63,14 +79,14 @@ class TraceViewModel : ViewModel() {
      */
     fun changePlacement(undoable: Boolean = true, change: (Placement) -> Placement) {
         if (undoable) rememberForUndo()
-        placement = change(placement)
+        moved = change(placement)
     }
 
     /** Brings back the picture's place, and the tilt Paper changed, before the latest change. */
     fun undo() {
         if (locked) return
         val step = undoSteps.removeLastOrNull() ?: return
-        placement = step.placement
+        moved = step.moved
         step.tilt?.let { (source, slant) ->
             tiltSource = source
             manualSlant = slant
@@ -79,7 +95,7 @@ class TraceViewModel : ViewModel() {
 
     private fun rememberForUndo(withTilt: Boolean = false) {
         if (undoSteps.size == MAX_UNDO_STEPS) undoSteps.removeAt(0)
-        undoSteps += UndoStep(placement, if (withTilt) tiltSource to manualSlant else null)
+        undoSteps += UndoStep(keptPlacement(), if (withTilt) tiltSource to manualSlant else null)
     }
 
     /**
@@ -131,14 +147,14 @@ class TraceViewModel : ViewModel() {
     }
 
     /**
-     * Puts the picture back as a new one starts: in the middle at its normal size, not turned or
+     * Puts the picture back as a new one starts: between the bars at its normal size, not turned or
      * mirrored, with the measured tilt. [undo] brings all of it back at once, including a paper
      * fit that follows with [fitToPaper] and `undoable = false`. Nothing changes while [locked].
      */
     fun reset() {
         if (locked) return
         rememberForUndo(withTilt = true)
-        placement = Placement()
+        moved = if (showsHint) null else startPlacement()
         measureTilt()
     }
 
@@ -152,8 +168,7 @@ class TraceViewModel : ViewModel() {
         if (undoable) rememberForUndo(withTilt = true)
         tiltSource = TiltSource.PAPER
         manualSlant = sheet.slant
-        val picture = Size(image.width.toFloat(), image.height.toFloat())
-        placement = placement.fittedTo(sheet.size, sheet.centre, sheet.angle, sheet.view, picture, fit)
+        moved = placement.fittedTo(sheet.size, sheet.centre, sheet.angle, sheet.view, image.size, fit)
     }
 
     /**
@@ -176,7 +191,7 @@ class TraceViewModel : ViewModel() {
         get() = lockState
         set(value) {
             lockState = value
-            if (!value) controlsShown = true
+            if (value) moved = keptPlacement() else controlsShown = true
         }
     private var lockState by mutableStateOf(false)
 
@@ -248,7 +263,7 @@ class TraceViewModel : ViewModel() {
             if (showsHint) opacity = PICTURE_OPACITY
             picture = Picture(loaded)
             outlineLevel = null
-            placement = Placement()
+            moved = null
             undoSteps.clear()
             locked = false
             paperFitPending = true
@@ -265,15 +280,19 @@ class TraceViewModel : ViewModel() {
     }
 
     /** Opens [panel], or closes it if it is the open one. */
-    fun toggle(panel: Panel) {
-        openPanel = if (openPanel == panel) null else panel
+    fun toggle(panel: Panel) = changeOpenPanel(if (openPanel == panel) null else panel)
+
+    private fun changeOpenPanel(panel: Panel?) {
+        if (panel == openPanel) return
+        moved = keptPlacement()
+        openPanel = panel
     }
 
     /** Shows or hides the bottom panel, unless the picture is [locked]. */
     fun showControls(shown: Boolean) {
         if (locked) return
         controlsShown = shown
-        if (!shown) openPanel = null
+        if (!shown) changeOpenPanel(null)
     }
 
     /**
@@ -300,8 +319,11 @@ class TraceViewModel : ViewModel() {
 
 private enum class TiltSource { SENSOR, HAND, PAPER }
 
-/** The picture's place before a change, and the camera's tilt if the change set it. */
-private class UndoStep(val placement: Placement, val tilt: Pair<TiltSource, Slant>?)
+/**
+ * The picture's place before a change, null for where it starts, and the camera's tilt if the
+ * change set it.
+ */
+private class UndoStep(val moved: Placement?, val tilt: Pair<TiltSource, Slant>?)
 
 // Older changes than this many can't be undone
 private const val MAX_UNDO_STEPS = 100
