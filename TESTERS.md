@@ -2,17 +2,23 @@
 
 [Українською](TESTERS.uk.md)
 
-Thank you for helping! Just Trace shows a picture over the camera view, so you can copy it onto
-paper by hand. The test takes at least 14 days, but you need only a few minutes every few days.
+Thank you for helping! It takes only a few minutes.
 
-## How to join
+1. Send us the email address you use in the Play Store, and wait until we add you.
+2. [Open this link](https://play.google.com/apps/testing/io.github.syu.justtrace) and join the test.
+3. [Install the app](https://play.google.com/store/apps/details?id=io.github.syu.justtrace).
+4. Open it a few times over the next two weeks. Pick a picture, press some buttons, draw something.
+5. Tell us what you think, if you want.
 
-1. Tell the person who invited you which email address you use in the Play Store.
-2. Open the invite link with that account and join the test.
-3. Install the app from the Google Play link on the same page.
+**Please stay in the test and keep the app until we say it's over.** It takes at least 14 days.
 
-**Please don't tap "Leave" and don't uninstall the app until we say the test is over.** If you
-leave, your 14 days start again from zero.
+<details>
+<summary><b>Details</b></summary>
+
+Just Trace shows a picture over the camera view, so you can copy it onto paper by hand.
+
+Use the same Google account for both links. If you leave the test, your 14 days start again from
+zero.
 
 ## What to try
 
@@ -37,3 +43,5 @@ simpleyetuseful.dev+support@gmail.com. A few words are enough.
 
 If something went wrong, add your phone model, what you did and what happened. A screenshot helps
 too, if nothing private is on it.
+
+</details>
