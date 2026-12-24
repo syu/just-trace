@@ -6,7 +6,8 @@ Thank you for helping! It takes only a few minutes.
 
 1. [Open this link](https://play.google.com/apps/testing/io.github.syu.justtrace) and join the test.
 2. [Install the app](https://play.google.com/store/apps/details?id=io.github.syu.justtrace).
-3. Open it a few times over the next two weeks. Pick a picture, press some buttons, draw something.
+3. Open it a few times over the next two weeks. Pick a picture, press some buttons, and
+   draw something if you like. Just playing around is enough.
 4. Tell us what you think, if you want.
 
 **Please stay in the test and keep the app until we say it's over.** It takes at least 14 days.
