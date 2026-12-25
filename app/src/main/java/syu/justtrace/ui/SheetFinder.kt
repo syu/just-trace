@@ -31,7 +31,8 @@ private const val MIN_SIDE_STEP = 20
 // The sheet must cover at least this share of the frame
 private const val MIN_AREA_SHARE = 0.03f
 
-// How closely the region must fill its four corners, and its outline match them
+// How closely the region must fill its four corners, and its outline match them. Paper with rounded
+// corners still does while a corner's curve starts within about a quarter of the short side.
 private const val MIN_FILL = 0.9f
 private const val MIN_HULL_MATCH = 0.93f
 
@@ -43,8 +44,9 @@ private const val MAX_CORNER_COSINE = 0.82f
 private const val SIDE_END = 0.12f
 private const val SIDE_DISTANCE = 0.008f
 
-// A fitted corner further than this share of the frame from the rough one is not trusted
-private const val MAX_CORNER_SHIFT = 0.012f
+// How far from its corners, as a share of the side, a side is first looked for: well clear of
+// rounded corners
+private const val SIDE_MIDDLE = 0.25f
 
 /** A grey picture of [width] x [height] brightness values from 0 to 255, row by row. */
 internal class GreyImage(val width: Int, val height: Int, val pixels: IntArray) {
@@ -139,13 +141,13 @@ private fun sheetShape(region: Region, image: GreyImage): SheetShape? {
     val outline = region.outline()
     val hull = convexHull(outline)
     if (hull.size < 4) return null
-    val rough = largestQuadrilateral(hull)
-    val roughArea = polygonArea(rough)
-    if (roughArea < polygonArea(hull) * MIN_HULL_MATCH || region.size < roughArea * MIN_FILL) return null
-
     val scale = maxOf(image.width, image.height).toFloat()
-    val corners = refineCorners(rough, outline, scale)
+    val corners = sharpCorners(largestQuadrilateral(hull), hull, outline, scale) ?: return null
     if (!hasSquarishCorners(corners)) return null
+    val area = polygonArea(corners)
+    val hullShare = polygonArea(hull) / area
+    if (hullShare !in MIN_HULL_MATCH..1 / MIN_HULL_MATCH || region.size < area * MIN_FILL) return null
+
     // The hull goes clockwise on the screen, and the corners keep its order
     val first = corners.indices.minBy { corners[it].x + corners[it].y }
     val sheet = List(4) { corners[(first + it) % 4] }
@@ -351,8 +353,8 @@ private fun convexHull(points: List<Offset>): List<Offset> {
     return hull
 }
 
-/** Four of the [hull]'s points, in its order, that enclose as much of it as they can. */
-private fun largestQuadrilateral(hull: List<Offset>): List<Offset> {
+/** Which four of the [hull]'s points, in its order, enclose as much of it as they can. */
+private fun largestQuadrilateral(hull: List<Offset>): List<Int> {
     // Start from the two points furthest apart
     var a = 0
     var c = 1
@@ -383,30 +385,42 @@ private fun largestQuadrilateral(hull: List<Offset>): List<Offset> {
             picked[k] = best
         }
     }
-    return picked.map { hull[it] }
+    return picked.toList()
 }
 
 /**
- * Sharper [corners]: a straight line is fitted to the [outline] points along each side, and the
- * corners are where those lines meet. Where that goes wrong, the rough corner stays. Distances
- * are shares of [scale], the image's long side.
+ * Where the sides of a sheet meet, given the [picked] points of its [hull] nearest to its corners.
+ * Each side is the line that best fits the [outline] points close to a rough one. That is either
+ * the line through the hull well away from both corners, as on paper with rounded corners the picked
+ * points lie on the curves, or the line between the picked points, as something light that sticks
+ * out over a side lifts the hull there: whichever more of the outline follows. Null if two sides
+ * next to each other don't meet. Distances are shares of [scale], the image's long side.
  */
-private fun refineCorners(corners: List<Offset>, outline: List<Offset>, scale: Float): List<Offset> {
-    val lines = corners.indices.map { i ->
-        val from = corners[i]
-        val along = corners[(i + 1) % 4] - from
+private fun sharpCorners(picked: List<Int>, hull: List<Offset>, outline: List<Offset>, scale: Float): List<Offset>? {
+    val sides = picked.indices.map { i ->
+        val from = hull[picked[i]]
+        val along = hull[picked[(i + 1) % 4]] - from
         val length = along.getDistance()
+        if (length == 0f) return null
         val direction = along / length
-        val near = outline.filter {
-            val t = ((it - from).x * direction.x + (it - from).y * direction.y) / length
-            t in SIDE_END..(1 - SIDE_END) && abs(cross(direction, it - from)) <= SIDE_DISTANCE * scale
+        fun share(point: Offset) = dot(direction, point - from) / length
+
+        val stretch = (0..(picked[(i + 1) % 4] - picked[i]).mod(hull.size)).map { hull[(picked[i] + it) % hull.size] }
+        fun hullAt(share: Float): Offset {
+            val next = stretch.indexOfFirst { share(it) >= share }
+            val before = stretch[next - 1]
+            val after = stretch[next]
+            return before + (after - before) * ((share - share(before)) / (share(after) - share(before)))
         }
-        fitLine(near) ?: Line(from, direction)
+        val start = hullAt(SIDE_MIDDLE)
+        val middle = hullAt(1 - SIDE_MIDDLE) - start
+        val between = outline.filter { share(it) in SIDE_END..(1 - SIDE_END) }
+        fun near(line: Line) =
+            between.filter { abs(cross(line.direction, it - line.point)) <= SIDE_DISTANCE * scale }
+        val rough = listOf(Line(start, middle / middle.getDistance()), Line(from, direction)).maxBy { near(it).size }
+        fitLine(near(rough)) ?: rough
     }
-    return corners.indices.map { i ->
-        val met = lines[(i + 3) % 4].meet(lines[i])
-        if (met != null && (met - corners[i]).getDistance() <= MAX_CORNER_SHIFT * scale) met else corners[i]
-    }
+    return sides.indices.map { i -> sides[(i + 3) % 4].meet(sides[i]) ?: return null }
 }
 
 /** A straight line through [point] along the unit vector [direction]. */
@@ -439,8 +453,10 @@ private fun fitLine(points: List<Offset>): Line? {
 private fun hasSquarishCorners(corners: List<Offset>): Boolean = corners.indices.all { i ->
     val a = corners[(i + 3) % 4] - corners[i]
     val b = corners[(i + 1) % 4] - corners[i]
-    abs(a.x * b.x + a.y * b.y) <= MAX_CORNER_COSINE * a.getDistance() * b.getDistance()
+    abs(dot(a, b)) <= MAX_CORNER_COSINE * a.getDistance() * b.getDistance()
 }
+
+private fun dot(a: Offset, b: Offset) = a.x * b.x + a.y * b.y
 
 // Which side of the line from [a] to [b] the point [c] is on, times twice the triangle's area
 private fun turn(a: Offset, b: Offset, c: Offset) = cross(b - a, c - a)

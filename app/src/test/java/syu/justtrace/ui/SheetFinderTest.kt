@@ -50,6 +50,21 @@ class SheetFinderTest {
         cross(corners[(i + 1) % corners.size] - corners[i], point - corners[i]) >= 0
     }
 
+    /** The outline of [corners], clockwise on a screen, with each corner rounded off from [cut] pixels away. */
+    private fun rounded(corners: List<Offset>, cut: Float): List<Offset> = corners.indices.flatMap { i ->
+        val corner = corners[i]
+        val before = corners[(i + 3) % 4] - corner
+        val after = corners[(i + 1) % 4] - corner
+        val start = corner + before * (cut / before.getDistance())
+        val end = corner + after * (cut / after.getDistance())
+        // Seen squarely this is a quarter of a circle, and at a slant a part of an ellipse
+        val centre = start + end - corner
+        (0..12).map {
+            val angle = it / 12.0 * Math.PI / 2
+            centre + (start - centre) * cos(angle).toFloat() + (end - centre) * sin(angle).toFloat()
+        }
+    }
+
     /**
      * What looking for the sheet in the camera frame saved as [name] in the test resources gives,
      * with the frame shrunk as the app does.
@@ -138,6 +153,56 @@ class SheetFinderTest {
             Offset(120f + 70f * cos(angle).toFloat(), 160f + 70f * sin(angle).toFloat())
         }
         assertEquals(SheetSearch.NotFourSided, findSheet(photo(circle)))
+    }
+
+    @Test
+    fun findsASheetWithSlightlyRoundedCorners() {
+        // The corners are where the sides would meet, so the paper's slant comes out right
+        assertCorners(sheet, findSheet(photo(rounded(sheet, 6f))), 0.7f)
+    }
+
+    @Test
+    fun findsASheetWithWidelyRoundedCorners() {
+        assertCorners(sheet, findSheet(photo(rounded(sheet, 25f))), 1f)
+    }
+
+    @Test
+    fun findsARoundedSheetSeenFromItsSide() {
+        // Like a rounded sheet under an S24 that leans on its long side
+        val slanted = listOf(Offset(32f, 78f), Offset(200f, 50f), Offset(196f, 290f), Offset(28f, 270f))
+        assertCorners(slanted, findSheet(photo(rounded(slanted, 20f))), 1f)
+    }
+
+    @Test
+    fun findsASheetRoundedByAQuarterOfItsShortSide() {
+        assertCorners(sheet, findSheet(photo(rounded(sheet, 30f))), 1f)
+        val slanted = listOf(Offset(82f, 60f), Offset(170f, 56f), Offset(196f, 262f), Offset(44f, 266f))
+        assertCorners(slanted, findSheet(photo(rounded(slanted, 28f))), 1.5f)
+    }
+
+    @Test
+    fun somethingLightAcrossASideDoesntMoveIt() {
+        // Such as a white pencil lying over the sheet's edge
+        val pencil = { p: Offset -> p.x in 116f..122f && p.y in 66f..100f }
+        assertCorners(sheet, findSheet(photo(sheet, light = pencil)), 0.7f)
+    }
+
+    @Test
+    fun aSmallRoundShapeIsNotASheet() {
+        val circle = (0 until 40).map {
+            val angle = it * 2 * Math.PI / 40
+            Offset(120f + 35f * cos(angle).toFloat(), 160f + 35f * sin(angle).toFloat())
+        }
+        assertEquals(SheetSearch.NotFourSided, findSheet(photo(circle)))
+    }
+
+    @Test
+    fun anOvalIsNotASheet() {
+        val oval = (0 until 40).map {
+            val angle = it * 2 * Math.PI / 40
+            Offset(120f + 70f * cos(angle).toFloat(), 160f + 110f * sin(angle).toFloat())
+        }
+        assertEquals(SheetSearch.NotFourSided, findSheet(photo(oval)))
     }
 
     @Test
