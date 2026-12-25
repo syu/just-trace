@@ -259,4 +259,12 @@ class SheetFinderTest {
         val corners = listOf(Offset(23.1f, 49.4f), Offset(129.4f, 49.7f), Offset(141.1f, 191.9f), Offset(14.6f, 191.5f))
         assertCorners(corners, searchCameraFrame("sheet-shaded-on-light-wood.png"), 1.5f)
     }
+
+    @Test
+    fun findsASheetWithRoundedCornersUnderAPhoneOnItsSide() {
+        // An S24's camera frame, the phone leaning on its long side: a rounded sheet on a wooden
+        // desk. The corners are where lines along the full-size frame's paper edges meet.
+        val corners = listOf(Offset(12.8f, 46.7f), Offset(140.1f, 28.2f), Offset(136.5f, 232.5f), Offset(9.5f, 218.8f))
+        assertCorners(corners, searchCameraFrame("sheet-with-rounded-corners.png"), 1.5f)
+    }
 }
