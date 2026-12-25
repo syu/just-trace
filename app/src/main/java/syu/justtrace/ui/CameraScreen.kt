@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,6 +91,8 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
     )
 
     SlantSensor(enabled = model.measuresTilt, onSlant = model::tiltMeasured)
+    HoldSensor(enabled = !model.locked, onHold = model::holdSensed)
+    val iconTurn = animateFloatAsState(model.hold.degrees, label = "icon turn")
 
     val frames = remember { PreviewFrames() }
     val scope = rememberCoroutineScope()
@@ -170,7 +173,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
         )
 
         Column(modifier = Modifier.fillMaxSize()) {
-            TopBar(model)
+            CompositionLocalProvider(LocalIconTurn provides iconTurn) { TopBar(model) }
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -196,17 +199,19 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
                 if (!model.cameraWorks) CameraProblem(Modifier.align(Alignment.Center))
                 paperMessage?.let { PaperMessage(it, Modifier.align(Alignment.TopCenter)) }
             }
-            ControlPanel(
-                model = model,
-                onOpenImage = { imagePicker.launch("image/*") },
-                onFitToPaper = if (lookingForPaper) null else { { fitToPaper() } },
-                onReset = if (lookingForPaper) null else {
-                    {
-                        model.reset()
-                        fitToPaper(quietly = true, undoable = false)
+            CompositionLocalProvider(LocalIconTurn provides iconTurn) {
+                ControlPanel(
+                    model = model,
+                    onOpenImage = { imagePicker.launch("image/*") },
+                    onFitToPaper = if (lookingForPaper) null else { { fitToPaper() } },
+                    onReset = if (lookingForPaper) null else {
+                        {
+                            model.reset()
+                            fitToPaper(quietly = true, undoable = false)
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     }
 }

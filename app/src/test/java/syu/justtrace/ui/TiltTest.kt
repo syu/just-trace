@@ -125,9 +125,10 @@ class TiltTest {
 
     @Test
     fun theForwardPartOfASlant() {
-        assertEquals(-TILT, Slant.forward(-TILT).forwardTilt, 0.001f)
-        assertEquals(0f, Slant(TILT, 90f).forwardTilt, 0.001f)
-        assertEquals(10f, Slant(TILT, 60f).forwardTilt, 0.001f)
+        assertEquals(-TILT, Slant.forward(-TILT).forwardTilt(), 0.001f)
+        assertEquals(0f, Slant(TILT, 90f).forwardTilt(), 0.001f)
+        assertEquals(10f, Slant(TILT, 60f).forwardTilt(), 0.001f)
+        assertEquals(TILT, Slant(TILT, 90f).forwardTilt(Hold.TOP_LEFT), 0.001f)
     }
 
     @Test

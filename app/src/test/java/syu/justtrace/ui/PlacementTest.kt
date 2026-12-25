@@ -136,4 +136,57 @@ class PlacementTest {
         assertFalse(covers(340f, 1000f))
         assertFalse(covers(600f, 1510f))
     }
+
+    @Test
+    fun aPictureStartsUprightForTheOneWhoLooksAtThePhone() {
+        val space = ClearSpace(Size(1000f, 2000f), 100f, 1500f)
+        val picture = Size(400f, 300f)
+        for (hold in Hold.entries) {
+            val start = space.startFor(picture, 0.6f, hold)
+            assertEquals(0f, start.seenFrom(hold).rotationDegrees, 0f)
+            assertEquals("in the middle of the space", 800f, 1000f + start.offset.y * 2000f, 0.01f)
+        }
+    }
+
+    @Test
+    fun aPictureOnItsSideStillFitsTheScreen() {
+        // Turned, this one is as tall as it was wide
+        val picture = Size(800f, 200f)
+        val start = ClearSpace(screen, 0f, screen.height).startFor(picture, 0.6f, Hold.TOP_LEFT)
+        assertEquals(0.6f * screen.height, start.scaleOn(screen, picture, 0.6f) * picture.width, 0.01f)
+    }
+
+    @Test
+    fun theFlipsAndTheRotationAreTheOnesSeen() {
+        // What is seen from a hold is the screen turned back by it
+        for (hold in Hold.entries) for (quarter in 0..3) for (flips in 0..3) {
+            val placement = Placement(
+                quarterTurns = quarter, twist = 20f, flipHorizontal = flips % 2 == 1, flipVertical = flips > 1
+            )
+            val corner = Offset(30f, 10f)
+            val seen = placement.toFlatView(Size(1f, 1f)).map(corner).rotatedBy(-hold.degrees)
+            val expected = placement.seenFrom(hold).toFlatView(Size(1f, 1f)).map(corner)
+            assertEquals("$hold $placement", 0f, (seen - expected).getDistance(), 0.01f)
+        }
+    }
+
+    @Test
+    fun theRotationShownFollowsTheButtonsAlsoWhenMirrored() {
+        for (flips in 0..3) {
+            val mirrored = Placement(flipHorizontal = flips % 2 == 1, flipVertical = flips > 1)
+            val start = mirrored.shownRotation
+            assertEquals(if (flips == 3) 180 else 0, start)
+            assertEquals((start + 90) % 360, mirrored.turnedBy(1).shownRotation)
+        }
+    }
+
+    @Test
+    fun aFlipIsMadeAcrossWhatIsSeen() {
+        for (hold in Hold.entries) {
+            val across = Placement(twist = 10f).flippedHorizontally(true, hold).seenFrom(hold)
+            assertEquals(true to false, across.flipHorizontal to across.flipVertical)
+            val upsideDown = Placement(twist = 10f).flippedVertically(true, hold).seenFrom(hold)
+            assertEquals(false to true, upsideDown.flipHorizontal to upsideDown.flipVertical)
+        }
+    }
 }

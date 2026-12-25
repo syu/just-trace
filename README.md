@@ -15,6 +15,7 @@ The phone can lean, up to about 40°: the app corrects the picture, so the drawi
 - Undo for changes to the picture's place
 - Lock that keeps the picture in place while you draw, and hides the other controls
 - Camera zoom, flashlight and focus lock, where the phone's camera supports them
+- Works with the phone upright or on its side: the icons turn with it, and new pictures open upright
 - Keeps the screen on, and keeps the picture and settings when the phone is turned
 
 The app works without an internet connection. It shows no ads and doesn't save or send pictures.

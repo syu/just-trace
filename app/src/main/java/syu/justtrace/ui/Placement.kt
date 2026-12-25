@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.util.lerp
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val MIN_ZOOM = 0.1f
@@ -41,6 +42,35 @@ data class Placement(
     // on the screen
     private val direction get() = if (flipHorizontal != flipVertical) -1 else 1
 
+    /**
+     * How far the picture looks turned clockwise, in whole degrees from 0 to 359. Mirrored both
+     * ways is the same as turned half way round, so it counts as that.
+     */
+    val shownRotation: Int
+        get() = (rotationDegrees * direction + if (flipHorizontal && flipVertical) 180 else 0).roundToInt().mod(360)
+
+    /**
+     * This placement as someone sees it who looks at the phone in this [hold]: a quarter turn of
+     * the view changes the picture's turn, and which of its flips goes across.
+     */
+    fun seenFrom(hold: Hold) = if (hold == Hold.UPRIGHT) {
+        this
+    } else {
+        copy(
+            quarterTurns = (quarterTurns - hold.quarterTurns).mod(4),
+            flipHorizontal = flipVertical,
+            flipVertical = flipHorizontal
+        )
+    }
+
+    /** Mirrored left to right, or no longer, as seen in this [hold]. */
+    fun flippedHorizontally(on: Boolean, hold: Hold) =
+        if (hold == Hold.UPRIGHT) copy(flipHorizontal = on) else copy(flipVertical = on)
+
+    /** Mirrored top to bottom, or no longer, as seen in this [hold]. */
+    fun flippedVertically(on: Boolean, hold: Hold) =
+        if (hold == Hold.UPRIGHT) copy(flipVertical = on) else copy(flipHorizontal = on)
+
     /** Turned by [turns] quarter turns clockwise, as seen on the screen. */
     fun turnedBy(turns: Int) = copy(quarterTurns = (quarterTurns + turns * direction).mod(4))
 
@@ -72,7 +102,7 @@ data class Placement(
     }
 
     /** The size of a [picture] of that size as shown, which a quarter turn swaps. */
-    private fun shownSize(picture: Size) =
+    fun shownSize(picture: Size) =
         if (quarterTurns % 2 != 0) Size(picture.height, picture.width) else picture
 
     /**
@@ -128,14 +158,15 @@ data class Placement(
 data class ClearSpace(val screen: Size, val top: Float, val bottom: Float) {
 
     /**
-     * Where a [picture] of that size starts: at its normal size for [fit], in the middle of this
-     * space. One that is too tall for it starts at the top and reaches behind the bottom bar, but
-     * not off the screen.
+     * Where a [picture] of that size starts: at its normal size for [fit], upright as seen in this
+     * [hold], in the middle of this space. One that is too tall for it starts at the top and
+     * reaches behind the bottom bar, but not off the screen.
      */
-    fun startFor(picture: Size, fit: Float): Placement {
-        val height = Placement().scaleOn(screen, picture, fit) * picture.height
+    fun startFor(picture: Size, fit: Float, hold: Hold = Hold.UPRIGHT): Placement {
+        val upright = Placement(quarterTurns = hold.quarterTurns)
+        val height = upright.scaleOn(screen, picture, fit) * upright.shownSize(picture).height
         val y = (top + maxOf(0f, bottom - top - height) / 2).coerceAtMost(screen.height - height)
-        return Placement(offset = Offset(0f, (y + height / 2) / screen.height - 0.5f))
+        return upright.copy(offset = Offset(0f, (y + height / 2) / screen.height - 0.5f))
     }
 
     /** The space [part] of the way (0 to 1) from this one to [other], on the same screen. */

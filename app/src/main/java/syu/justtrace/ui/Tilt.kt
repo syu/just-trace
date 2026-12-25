@@ -57,8 +57,11 @@ data class Slant(val degrees: Float = 0f, val towards: Float = 0f) {
         return Offset(sin(radians).toFloat(), -cos(radians).toFloat()) * degrees
     }
 
-    /** The part of the tilt that brings the top of the screen further away, as in [tiltMatrix]. */
-    val forwardTilt get() = -vector().y
+    /**
+     * The part of the tilt that brings the top further away, as in [tiltMatrix], where the top is
+     * what is up for someone who looks at the phone in this [hold].
+     */
+    fun forwardTilt(hold: Hold = Hold.UPRIGHT) = -vector().rotatedBy(-hold.degrees).y
 
     companion object {
         /** A tilt by [degrees] as in [tiltMatrix]: the top further away, or below 0 the bottom. */

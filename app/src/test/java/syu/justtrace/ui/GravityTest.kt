@@ -104,4 +104,59 @@ class GravityTest {
         assertNull(steady.add(49f, 2000 * SECOND))
         assertSlant(40f, 0f, steady.add(40f, 3000 * SECOND))
     }
+
+    // What the sensor reads with the phone's left or right edge raised by [degrees]
+    private fun leftRaised(degrees: Float) = topRaised(degrees).let { (_, y, z) -> floatArrayOf(-y, 0f, z) }
+    private fun rightRaised(degrees: Float) = topRaised(degrees).let { (_, y, z) -> floatArrayOf(y, 0f, z) }
+
+    @Test
+    fun thePhoneLeansBackFromTheOneWhoLooksAtIt() {
+        // Its far edge is the raised one, so that edge is up for them
+        assertEquals(Hold.UPRIGHT, SteadyHold().add(topRaised(17f), 0L, Surface.ROTATION_0))
+        assertEquals(Hold.TOP_RIGHT, SteadyHold().add(leftRaised(17f), 0L, Surface.ROTATION_0))
+        assertEquals(Hold.TOP_LEFT, SteadyHold().add(rightRaised(17f), 0L, Surface.ROTATION_0))
+    }
+
+    @Test
+    fun aPhoneHeldUprightOnItsSideIsNoticedToo() {
+        assertEquals(Hold.TOP_RIGHT, SteadyHold().add(leftRaised(90f), 0L, Surface.ROTATION_0))
+    }
+
+    @Test
+    fun aScreenThatHasTurnedAlreadyIsUpright() {
+        assertEquals(Hold.UPRIGHT, SteadyHold().add(rightRaised(30f), 0L, Surface.ROTATION_90))
+        assertEquals(Hold.UPRIGHT, SteadyHold().add(leftRaised(30f), 0L, Surface.ROTATION_270))
+    }
+
+    @Test
+    fun aTurnedScreenCanLieOnItsSideToo() {
+        assertEquals(Hold.TOP_RIGHT, SteadyHold().add(topRaised(17f), 0L, Surface.ROTATION_90))
+        assertEquals(Hold.TOP_LEFT, SteadyHold().add(topRaised(17f), 0L, Surface.ROTATION_270))
+    }
+
+    @Test
+    fun anAlmostFlatPhoneTellsNothing() {
+        assertNull(SteadyHold().add(leftRaised(5f), 0L, Surface.ROTATION_0))
+    }
+
+    @Test
+    fun aPhoneWithItsTopTowardsTheOneWhoLooksAtItTellsNothing() {
+        assertNull(SteadyHold().add(topRaised(-17f), 0L, Surface.ROTATION_0))
+    }
+
+    @Test
+    fun aCornerRaisedKeepsTheHold() {
+        val steady = SteadyHold()
+        steady.add(leftRaised(17f), 0L, Surface.ROTATION_0)
+        val (side, _, z) = leftRaised(17f)
+        assertNull(steady.add(floatArrayOf(side, -side, z), 1000 * SECOND, Surface.ROTATION_0))
+        assertEquals(Hold.UPRIGHT, steady.add(topRaised(17f), 2000 * SECOND, Surface.ROTATION_0))
+    }
+
+    @Test
+    fun aHoldIsToldOnce() {
+        val steady = SteadyHold()
+        steady.add(leftRaised(17f), 0L, Surface.ROTATION_0)
+        assertNull(steady.add(leftRaised(20f), 1000 * SECOND, Surface.ROTATION_0))
+    }
 }

@@ -38,16 +38,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -67,6 +70,19 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 private val PanelColor = Color(0xFF08364c).copy(alpha = 0.5f)
+
+/**
+ * How far the icons are turned, in degrees clockwise, to look upright on a phone that lies on its
+ * side. The bars themselves and the small text in the sliders stay as they are.
+ */
+internal val LocalIconTurn = staticCompositionLocalOf<State<Float>> { mutableFloatStateOf(0f) }
+
+/** Turned by [degrees], and further with the phone as [LocalIconTurn] tells. */
+@Composable
+private fun Modifier.turnedWithPhone(degrees: Float = 0f): Modifier {
+    val turn = LocalIconTurn.current
+    return graphicsLayer { rotationZ = turn.value + degrees }
+}
 
 /** Space taken by the system's navigation bar and, in landscape, by a camera cutout. */
 private val panelInsets
@@ -293,27 +309,25 @@ private fun ColumnScope.TurnSection(
     onFitToPaper: (() -> Unit)?,
     onReset: (() -> Unit)?
 ) {
-    // Only what is shown here, so moving the picture doesn't update this section all the time
-    val degrees by remember(model) {
-        derivedStateOf { model.placement.rotationDegrees.roundToInt().mod(360) }
-    }
-    val flipHorizontal by remember(model) { derivedStateOf { model.placement.flipHorizontal } }
-    val flipVertical by remember(model) { derivedStateOf { model.placement.flipVertical } }
-    // Mirrored both ways is the same as turned half way round, so it is shown that way
-    val shownDegrees = if (flipHorizontal && flipVertical) (degrees + 180).mod(360) else degrees
+    // Only what is shown here, so moving the picture doesn't update this section all the time. It is
+    // what the person sees, who may have the phone on its side.
+    val seen = { model.placement.seenFrom(model.hold) }
+    val degrees by remember(model) { derivedStateOf { seen().shownRotation } }
+    val flipHorizontal by remember(model) { derivedStateOf { seen().flipHorizontal } }
+    val flipVertical by remember(model) { derivedStateOf { seen().flipVertical } }
     Section(visible) {
         ControlRow {
             ToggleControl(
                 icon = FlipIcon,
                 description = stringResource(R.string.flip_horizontally),
                 on = flipHorizontal,
-                onToggle = { model.changePlacement { p -> p.copy(flipHorizontal = it) } }
+                onToggle = { model.changePlacement { p -> p.flippedHorizontally(it, model.hold) } }
             )
             ToggleControl(
                 icon = FlipIcon,
                 description = stringResource(R.string.flip_vertically),
                 on = flipVertical,
-                onToggle = { model.changePlacement { p -> p.copy(flipVertical = it) } },
+                onToggle = { model.changePlacement { p -> p.flippedVertically(it, model.hold) } },
                 iconRotation = 90f
             )
             IconControl(
@@ -321,7 +335,7 @@ private fun ColumnScope.TurnSection(
                 description = stringResource(R.string.rotate_left),
                 onClick = { model.changePlacement { it.turnedBy(-1) } }
             )
-            RotationValue(shownDegrees)
+            RotationValue(degrees)
             IconControl(
                 icon = RotateRightIcon,
                 description = stringResource(R.string.rotate_right),
@@ -351,19 +365,21 @@ private fun RotationValue(degrees: Int) {
         // As wide with one digit as with three, so the buttons keep still
         modifier = Modifier
             .widthIn(min = 40.dp)
+            .turnedWithPhone()
             .semantics { contentDescription = description }
     )
 }
 
 /**
  * The camera's tilt. The first button has the phone measure it, and the second takes it from the
- * paper. The slider sets it by hand: right of the middle the top of the paper is further away, left
- * of it the bottom, and the middle itself turns the slant off. While the tilt is measured or taken
+ * paper. The slider sets it by hand: right of the middle the paper's far side is further away, left
+ * of it the near side, and the middle itself turns the slant off. While the tilt is measured or taken
  * from the paper, which may lean it to a side, the slider shows its forward part.
  */
 @Composable
 private fun TiltSlider(model: TraceViewModel, onFitToPaper: (() -> Unit)?) {
     val slant = model.slant
+    val forward = slant.forwardTilt(model.hold)
     val degrees = slant.degrees.roundToInt()
     // Set by hand, the tilt goes one way or the other, so the other one gets a minus
     val byHand = !model.autoTilt && !model.fittedToPaper
@@ -384,8 +400,8 @@ private fun TiltSlider(model: TraceViewModel, onFitToPaper: (() -> Unit)?) {
         Spacer(modifier = Modifier.width(4.dp))
         NamedSlider(
             name = stringResource(R.string.tilt),
-            shownValue = stringResource(R.string.degrees, if (byHand && slant.forwardTilt < 0) -degrees else degrees),
-            value = slant.forwardTilt.coerceIn(-MAX_TILT, MAX_TILT),
+            shownValue = stringResource(R.string.degrees, if (byHand && forward < 0) -degrees else degrees),
+            value = forward.coerceIn(-MAX_TILT, MAX_TILT),
             onValueChange = { model.tiltByHand(tiltForSlider(it)) },
             valueRange = -MAX_TILT..MAX_TILT,
             modifier = Modifier.weight(1f)
@@ -501,7 +517,7 @@ private fun IconControl(
             disabledContentColor = Color.White.copy(alpha = 0.4f)
         )
     ) {
-        Icon(icon, description, Modifier.size(32.dp))
+        Icon(icon, description, Modifier.size(32.dp).turnedWithPhone())
     }
 }
 
@@ -522,7 +538,7 @@ private fun ToggleControl(
             checkedContentColor = MaterialTheme.colorScheme.primary
         )
     ) {
-        Icon(icon, description, Modifier.size(32.dp).rotate(iconRotation))
+        Icon(icon, description, Modifier.size(32.dp).turnedWithPhone(iconRotation))
     }
 }
 
@@ -549,6 +565,7 @@ private fun RoundButton(
             contentDescription = description,
             modifier = Modifier
                 .size(40.dp)
+                .turnedWithPhone()
                 .clip(CircleShape)
                 .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
                 .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape)

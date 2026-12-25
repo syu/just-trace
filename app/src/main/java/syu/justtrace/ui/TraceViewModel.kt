@@ -57,8 +57,8 @@ class TraceViewModel : ViewModel() {
 
     /** Where the picture starts, and where [reset] puts it back. */
     private fun startPlacement(): Placement {
-        val image = picture?.original ?: return Placement()
-        return clearSpace?.startFor(image.size, fit) ?: Placement()
+        val start = picture?.let { clearSpace?.startFor(it.original.size, fit, hold) }
+        return start ?: Placement(quarterTurns = hold.quarterTurns)
     }
 
     /**
@@ -110,14 +110,21 @@ class TraceViewModel : ViewModel() {
     /** Whether the tilt was last taken from the paper, when the picture was fitted to it. */
     val fittedToPaper get() = tiltSource == TiltSource.PAPER
 
-    /** The tilt set by the slider or by the paper. */
+    /**
+     * The tilt set by the slider, as seen by the person whatever the [hold], or by the paper, as
+     * seen on the screen.
+     */
     private var manualSlant by mutableStateOf(Slant())
 
     /** The tilt last measured, or null while nothing is measured since Auto was turned on. */
     private var measuredSlant: Slant? by mutableStateOf(null)
 
     /** How the camera is tilted over the paper. */
-    val slant get() = if (autoTilt) measuredSlant ?: Slant() else manualSlant
+    val slant get() = when (tiltSource) {
+        TiltSource.SENSOR -> measuredSlant ?: Slant()
+        TiltSource.HAND -> manualSlant.copy(towards = manualSlant.towards + hold.degrees)
+        TiltSource.PAPER -> manualSlant
+    }
 
     /**
      * Whether the tilt is measured now. The lock holds the measured tilt, so the picture stays
@@ -140,7 +147,22 @@ class TraceViewModel : ViewModel() {
         if (measuresTilt) measuredSlant = slant
     }
 
-    /** Sets the tilt by hand, in degrees as in [tiltMatrix], which stops measuring it. */
+    /**
+     * How the phone is held. The buttons turn with it, and so does a picture that is still where
+     * it starts. It stays as it is while the picture is [locked].
+     */
+    var hold by mutableStateOf(Hold.UPRIGHT)
+        private set
+
+    /** The sensor's news of how the phone is held. */
+    fun holdSensed(hold: Hold) {
+        if (!locked) this.hold = hold
+    }
+
+    /**
+     * Sets the tilt by hand, in degrees as in [tiltMatrix], which stops measuring it. It leans
+     * away from the person, also after they turn the phone.
+     */
     fun tiltByHand(degrees: Float) {
         tiltSource = TiltSource.HAND
         manualSlant = Slant.forward(degrees)

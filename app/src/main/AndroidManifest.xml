@@ -8,6 +8,11 @@
         android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- The portrait setting below would otherwise hide the app from devices without it -->
+    <uses-feature
+        android:name="android.hardware.screen.portrait"
+        android:required="false" />
+
     <!-- Added by a video library that CameraX brings in; the app never goes online -->
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE"
@@ -20,10 +25,13 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.JustTrace">
+        <!-- Always upright: on a phone that lies on its side, the app turns its icons itself -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.JustTrace">
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.JustTrace"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
