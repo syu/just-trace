@@ -5,7 +5,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -25,10 +25,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -43,11 +44,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import syu.justtrace.R
 import kotlin.math.abs
@@ -216,11 +227,11 @@ private fun TopBarPart(
 
 @Composable
 private fun OpacityControl(model: TraceViewModel) {
-    SectionLabel(stringResource(R.string.opacity_value, (model.opacity * 100).toInt()))
-    Slider(
+    NamedSlider(
+        name = stringResource(R.string.opacity),
+        shownValue = stringResource(R.string.opacity_value, (model.opacity * 100).toInt()),
         value = model.opacity,
-        onValueChange = { model.opacity = it },
-        modifier = Modifier.systemGestureExclusion()
+        onValueChange = { model.opacity = it }
     )
 }
 
@@ -228,17 +239,14 @@ private fun OpacityControl(model: TraceViewModel) {
 @Composable
 private fun ZoomControl(model: TraceViewModel) {
     val range = model.zoomRange
-    val label = if (model.focusLocked) R.string.zoom_value_focus_locked else R.string.zoom_value
-    SectionLabel(stringResource(label, model.zoomRatio))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Slider(
+        NamedSlider(
+            name = stringResource(R.string.zoom),
+            shownValue = stringResource(R.string.zoom_value, model.zoomRatio),
             value = sliderForZoom(model.zoomRatio, range),
             onValueChange = { model.zoomRatio = zoomForSlider(it, range) },
             valueRange = zoomSliderPositions(range),
-            // Dragging from the left end must not count as the "back" gesture
-            modifier = Modifier
-                .weight(1f)
-                .systemGestureExclusion()
+            modifier = Modifier.weight(1f)
         )
         if (model.camera.hasFlashlight) {
             ToggleControl(
@@ -259,34 +267,22 @@ private fun ZoomControl(model: TraceViewModel) {
     }
 }
 
-/**
- * The slider's leftmost position, or the Off button, shows the original picture; anything
- * further right shows the outline.
- */
+/** The slider's leftmost position shows the original picture; anything further right the outline. */
 @Composable
 private fun ColumnScope.OutlineSection(model: TraceViewModel, visible: Boolean) {
     val level = model.outlineLevel
-    val label = if (level != null) {
-        stringResource(R.string.outline_value, level.toInt())
-    } else {
-        stringResource(R.string.outline_value_off)
-    }
-    Section(visible, label) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PillButton(
-                text = stringResource(R.string.outline_off),
-                selected = level == null,
-                clickLabel = stringResource(R.string.turn_outline_off),
-                onClick = { model.outlineLevel = null }
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Slider(
-                value = level ?: OUTLINE_SLIDER_OFF,
-                onValueChange = { model.outlineLevel = outlineLevelForSlider(it) },
-                valueRange = OUTLINE_SLIDER_OFF..OUTLINE_LEVEL_MAX,
-                modifier = Modifier.weight(1f)
-            )
-        }
+    Section(visible) {
+        NamedSlider(
+            name = stringResource(R.string.outline),
+            shownValue = if (level != null) {
+                stringResource(R.string.outline_value, level.toInt())
+            } else {
+                stringResource(R.string.outline_value_off)
+            },
+            value = level ?: OUTLINE_SLIDER_OFF,
+            onValueChange = { model.outlineLevel = outlineLevelForSlider(it) },
+            valueRange = OUTLINE_SLIDER_OFF..OUTLINE_LEVEL_MAX
+        )
     }
 }
 
@@ -304,10 +300,7 @@ private fun ColumnScope.TurnSection(
     val flipHorizontal by remember(model) { derivedStateOf { model.placement.flipHorizontal } }
     val flipVertical by remember(model) { derivedStateOf { model.placement.flipVertical } }
     // Mirrored both ways is the same as turned half way round, so it is shown that way
-    val mirrored = flipHorizontal != flipVertical
     val shownDegrees = if (flipHorizontal && flipVertical) (degrees + 180).mod(360) else degrees
-    val rotation = if (mirrored) R.string.rotation_value_mirrored else R.string.rotation_value
-    // The rotation shares the tilt's line, under the buttons, to leave more of the screen free
     Section(visible) {
         ControlRow {
             ToggleControl(
@@ -328,6 +321,7 @@ private fun ColumnScope.TurnSection(
                 description = stringResource(R.string.rotate_left),
                 onClick = { model.changePlacement { it.turnedBy(-1) } }
             )
+            RotationValue(shownDegrees)
             IconControl(
                 icon = RotateRightIcon,
                 description = stringResource(R.string.rotate_right),
@@ -340,50 +334,58 @@ private fun ColumnScope.TurnSection(
                 onClick = { onReset?.invoke() }
             )
         }
-        TiltSlider(model, onFitToPaper, rotation = stringResource(rotation, shownDegrees))
+        TiltSlider(model, onFitToPaper)
     }
 }
 
+/** The picture's rotation, between the two buttons that change it. */
+@Composable
+private fun RotationValue(degrees: Int) {
+    val description = stringResource(R.string.rotation_value, degrees)
+    Text(
+        text = stringResource(R.string.degrees, degrees),
+        style = MaterialTheme.typography.labelLarge,
+        color = Color.White,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        // As wide with one digit as with three, so the buttons keep still
+        modifier = Modifier
+            .widthIn(min = 40.dp)
+            .semantics { contentDescription = description }
+    )
+}
+
 /**
- * The camera's tilt. The Auto button has the phone measure it; the slider sets it by hand: right
- * of the middle the top of the paper is further away, left of it the bottom, and the middle itself
- * turns the slant off. While the tilt is measured or taken from the paper, which may lean it to a
- * side, the slider shows its forward part. The line above it starts with the picture's [rotation].
+ * The camera's tilt. The first button has the phone measure it, and the second takes it from the
+ * paper. The slider sets it by hand: right of the middle the top of the paper is further away, left
+ * of it the bottom, and the middle itself turns the slant off. While the tilt is measured or taken
+ * from the paper, which may lean it to a side, the slider shows its forward part.
  */
 @Composable
-private fun TiltSlider(model: TraceViewModel, onFitToPaper: (() -> Unit)?, rotation: String) {
-    val auto = model.autoTilt
+private fun TiltSlider(model: TraceViewModel, onFitToPaper: (() -> Unit)?) {
     val slant = model.slant
-    val tilt = slant.forwardTilt
     val degrees = slant.degrees.roundToInt()
-    val label = when {
-        model.fittedToPaper -> stringResource(R.string.tilt_value_paper, degrees)
-        degrees == 0 -> stringResource(if (auto) R.string.tilt_value_auto_none else R.string.tilt_value_none)
-        auto -> stringResource(R.string.tilt_value_auto, degrees)
-        else -> stringResource(R.string.tilt_value_hand, degrees)
-    }
-    SectionLabel(
-        stringResource(R.string.rotation_and_tilt, rotation, label),
-        Modifier.padding(top = 8.dp, bottom = 8.dp)
-    )
+    // Set by hand, the tilt goes one way or the other, so the other one gets a minus
+    val byHand = !model.autoTilt && !model.fittedToPaper
     Row(verticalAlignment = Alignment.CenterVertically) {
-        PillButton(
-            text = stringResource(R.string.tilt_auto),
-            selected = auto,
-            clickLabel = stringResource(R.string.measure_tilt),
+        RoundButton(
+            icon = AutoTiltIcon,
+            description = stringResource(R.string.measure_tilt),
+            selected = model.autoTilt,
             onClick = model::measureTilt
         )
-        Spacer(modifier = Modifier.width(8.dp))
-        PillButton(
-            text = stringResource(R.string.tilt_paper),
+        RoundButton(
+            icon = PaperIcon,
+            description = stringResource(R.string.fit_to_paper),
             selected = model.fittedToPaper,
-            clickLabel = stringResource(R.string.fit_to_paper),
             enabled = onFitToPaper != null && !model.locked,
             onClick = { onFitToPaper?.invoke() }
         )
-        Spacer(modifier = Modifier.width(12.dp))
-        Slider(
-            value = tilt.coerceIn(-MAX_TILT, MAX_TILT),
+        Spacer(modifier = Modifier.width(4.dp))
+        NamedSlider(
+            name = stringResource(R.string.tilt),
+            shownValue = stringResource(R.string.degrees, if (byHand && slant.forwardTilt < 0) -degrees else degrees),
+            value = slant.forwardTilt.coerceIn(-MAX_TILT, MAX_TILT),
             onValueChange = { model.tiltByHand(tiltForSlider(it)) },
             valueRange = -MAX_TILT..MAX_TILT,
             modifier = Modifier.weight(1f)
@@ -391,25 +393,87 @@ private fun TiltSlider(model: TraceViewModel, onFitToPaper: (() -> Unit)?, rotat
     }
 }
 
-/**
- * A part of the panel that opens above the buttons, under a line showing its current value if it
- * has a [label].
- */
+/** A part of the panel that opens above the buttons. */
 @Composable
-private fun ColumnScope.Section(visible: Boolean, label: String? = null, content: @Composable () -> Unit) {
+private fun ColumnScope.Section(visible: Boolean, content: @Composable () -> Unit) {
     AnimatedVisibility(visible = visible) {
         Column {
-            if (label != null) SectionLabel(label, Modifier.padding(bottom = 8.dp))
             content()
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
 
-/** The line above a slider or a row of buttons that shows its current value. */
+private val SliderEmptyColor = Color(0xFF4A4458)
+
+/**
+ * A slider with its [name] inside it at the start and its [shownValue] at the end, so that neither
+ * needs a line of its own.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text = text, style = MaterialTheme.typography.labelMedium, modifier = modifier)
+private fun NamedSlider(
+    name: String,
+    shownValue: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f
+) {
+    val filledColor = MaterialTheme.colorScheme.primary
+    val filled = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        valueRange = valueRange,
+        modifier = modifier
+            // Dragging from the left end must not count as the "back" gesture
+            .systemGestureExclusion()
+            .semantics {
+                contentDescription = name
+                stateDescription = shownValue
+            },
+        thumb = {
+            // The dark edge parts the thumb from the text it may lie over, and from white paper
+            Box(
+                modifier = Modifier
+                    .size(width = 8.dp, height = 44.dp)
+                    .background(PanelColor.copy(alpha = 1f), CircleShape)
+                    .padding(2.dp)
+                    .background(Color.White, CircleShape)
+            )
+        },
+        track = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 30.dp)
+                    .clip(CircleShape)
+                    .drawBehind {
+                        drawRect(SliderEmptyColor)
+                        val width = size.width * filled
+                        val left = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+                        drawRect(filledColor, Offset(left, 0f), size.copy(width = width))
+                    }
+                    .padding(horizontal = 12.dp)
+                    // The slider itself says both
+                    .clearAndSetSemantics {}
+            ) {
+                val style = MaterialTheme.typography.labelMedium.copy(color = Color.White)
+                // The value always keeps its room
+                Text(
+                    text = name,
+                    style = style,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Text(shownValue, style = style, maxLines = 1)
+            }
+        }
+    )
 }
 
 @Composable
@@ -462,30 +526,35 @@ private fun ToggleControl(
     }
 }
 
-/**
- * Small button at the left of a slider, such as the outline's "Off"; highlighted while it is
- * [selected], which moving the slider undoes.
- */
+/** A round button at the left of a slider, filled while it is [selected]. */
 @Composable
-private fun PillButton(
-    text: String,
+private fun RoundButton(
+    icon: ImageVector,
+    description: String,
     selected: Boolean,
-    clickLabel: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    enabled: Boolean = true
 ) {
-    val shape = RoundedCornerShape(50)
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = Color.White.copy(alpha = if (enabled) 1f else 0.4f),
-        modifier = Modifier
-            .clip(shape)
-            .border(1.dp, Color.White.copy(alpha = 0.6f), shape)
-            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-            .clickable(enabled = enabled, onClickLabel = clickLabel, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp)
-    )
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = IconButtonDefaults.iconButtonColors(
+            contentColor = Color.White,
+            disabledContentColor = Color.White.copy(alpha = 0.4f)
+        ),
+        modifier = Modifier.semantics { this.selected = selected }
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape)
+                .padding(7.dp)
+        )
+    }
 }
 
 /** Calls [onSwipe] when a vertical drag has gone far enough, however slowly. */
@@ -528,8 +597,9 @@ internal fun zoomForSlider(position: Float, range: ClosedFloatingPointRange<Floa
     return ((zoom * 100).roundToInt() / 100f).coerceIn(range)
 }
 
-// Outline slider: its leftmost stretch (below the lowest level) means outline off
-internal const val OUTLINE_SLIDER_OFF = 0f
+// Outline slider: its leftmost stretch (below the lowest level) means outline off. It is shorter
+// than the twentieth of the slider that a screen reader moves at once, or it would never get past it.
+internal const val OUTLINE_SLIDER_OFF = 3f
 internal const val OUTLINE_LEVEL_MIN = 10f
 internal const val OUTLINE_LEVEL_MAX = 150f
 

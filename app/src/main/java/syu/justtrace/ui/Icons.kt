@@ -53,27 +53,42 @@ internal val RotateLeftIcon: ImageVector by lazy {
     )
 }
 
-// Outline icon: the picture icon drawn as thin lines (frame, mountains, sun), to show the
-// image turned into a line drawing
-internal val OutlineIcon: ImageVector by lazy {
+// An icon drawn with thin lines instead of filled shapes
+private fun lineIcon(name: String, pathData: String) =
     ImageVector.Builder(
-        name = "Outline",
+        name = name,
         defaultWidth = 24.dp,
         defaultHeight = 24.dp,
         viewportWidth = 24f,
         viewportHeight = 24f
     ).addPath(
-        pathData = addPathNodes(
-            "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V6a2 2 0 0 1 2 -2z" +
-                "M3.5 17.5l4.5 -5.5l4 4.5l2.5 -2.5l5.5 5.5" +
-                "M17.5 8.5m-1.5 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0"
-        ),
+        pathData = addPathNodes(pathData),
         fill = null,
         stroke = SolidColor(Color.Black),
         strokeLineWidth = 1.8f,
         strokeLineCap = StrokeCap.Round,
         strokeLineJoin = StrokeJoin.Round
     ).build()
+
+// Outline icon: the picture icon drawn as thin lines (frame, mountains, sun), to show the
+// image turned into a line drawing
+internal val OutlineIcon: ImageVector by lazy {
+    lineIcon(
+        "Outline",
+        "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V6a2 2 0 0 1 2 -2z" +
+            "M3.5 17.5l4.5 -5.5l4 4.5l2.5 -2.5l5.5 5.5" +
+            "M17.5 8.5m-1.5 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0"
+    )
+}
+
+// An angle with a small A: the phone measures its tilt itself
+internal val AutoTiltIcon: ImageVector by lazy {
+    lineIcon("AutoTilt", "M3 21h18M3 21L20 11M14 21a11 11 0 0 0 -1.5 -5.5M4 11l3 -8l3 8M5.1 8.3h3.8")
+}
+
+// A sheet of paper seen at a slant, with a folded corner
+internal val PaperIcon: ImageVector by lazy {
+    lineIcon("Paper", "M7 3h7.5l3.5 3.5l3 14.5H3zM14.5 3v3.5H18")
 }
 
 // Crop-rotate icon for the flip & rotate panel

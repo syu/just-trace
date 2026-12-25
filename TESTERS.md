@@ -31,7 +31,7 @@ two of these each time:
 - **Outline:** tap the third button and move the slider to the right. Only the lines stay.
 - **Leaning phone:** stand the phone at an angle and trace a circle. Is it round on paper?
 - **Fit to paper:** put a white sheet on a darker table, all of it in view. Tap the second button,
-  then **Paper**. Does the picture fit the sheet?
+  then the sheet in a circle. Does the picture fit the sheet?
 - **Lock:** tap the lock and draw. Does the picture stay in place? Tap the lock again to unlock.
 
 You don't need to draw well.

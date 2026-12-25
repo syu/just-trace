@@ -35,10 +35,8 @@
     <string name="rotate_left">Rotate Left</string>
     <string name="rotate_right">Rotate Right</string>
     <string name="reset_picture">Reset Picture</string>
-    <string name="outline_off">Off</string>
-    <string name="turn_outline_off">Turn outline off</string>
-    <string name="tilt_auto">Auto</string>
     <string name="measure_tilt">Measure the tilt automatically</string>
+    <string name="fit_to_paper">Fit the picture to the paper</string>
 
     <!-- Messages -->
     <string name="image_failed">This picture can\'t be opened. Try another one.</string>
@@ -46,23 +44,19 @@
     <string name="camera_failed_title">The camera can\'t be opened</string>
     <string name="camera_failed_text">Another app may be using it, or this phone has no back camera. Close other apps that use the camera.</string>
 
-    <!-- Bottom panel: current values -->
-    <string name="opacity_value">Opacity: %1$d%%</string>
-    <string name="zoom_value">Zoom: %1$.2fx</string>
-    <string name="zoom_value_focus_locked">Zoom: %1$.2fx, focus locked</string>
-    <string name="outline_value">Outline Level: %1$d</string>
-    <string name="outline_value_off">Outline: Off</string>
+    <!-- Sliders: the name at the start of each, inside it, and the value at the end. Keep them short. -->
+    <string name="opacity">Opacity</string>
+    <string name="opacity_value">%1$d%%</string>
+    <string name="zoom">Zoom</string>
+    <string name="zoom_value">%1$.2fx</string>
+    <string name="outline_value">%1$d</string>
+    <string name="outline_value_off">Off</string>
+    <string name="tilt">Tilt</string>
+    <string name="degrees">%1$d°</string>
+    <!-- Read out for the number between the buttons that rotate the picture -->
     <string name="rotation_value">Rotation: %1$d°</string>
-    <string name="rotation_value_mirrored">Rotation: %1$d°, mirrored</string>
-    <!-- The rotation, then the tilt, on one line. Keep both short, so the line fits a phone's width. -->
-    <string name="rotation_and_tilt">%1$s · %2$s</string>
-    <string name="tilt_value_none">Tilt: none</string>
-    <string name="tilt_value_hand">Tilt: %1$d°, by hand</string>
-    <string name="tilt_value_auto">Tilt: %1$d°, measured</string>
-    <string name="tilt_value_auto_none">Tilt: none, measured</string>
-    <string name="tilt_value_paper">Tilt: %1$d°, from paper</string>
-    <string name="tilt_paper">Paper</string>
-    <string name="fit_to_paper">Fit the picture to the paper</string>
+
+    <!-- Why no sheet of paper was found -->
     <string name="paper_no_camera">The camera isn\'t showing anything yet.</string>
     <string name="paper_not_found">No sheet found. Put the paper on a darker surface.</string>
     <string name="paper_cut_off">Move the phone or zoom out so the whole sheet is in view.</string>

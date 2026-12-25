@@ -1,6 +1,7 @@
 package syu.justtrace.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -14,6 +15,13 @@ class OutlineSliderTest {
     @Test
     fun positionsBelowLowestLevelMeanOff() {
         assertNull(outlineLevelForSlider(OUTLINE_LEVEL_MIN - 0.5f))
+    }
+
+    @Test
+    fun aScreenReadersFirstStepTurnsOutlineOn() {
+        // It moves a slider by a twentieth of its range
+        val step = (OUTLINE_LEVEL_MAX - OUTLINE_SLIDER_OFF) / 20
+        assertNotNull(outlineLevelForSlider(OUTLINE_SLIDER_OFF + step))
     }
 
     @Test
