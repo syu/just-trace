@@ -25,9 +25,11 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.JustTrace">
-        <!-- Always upright: on a phone that lies on its side, the app turns its icons itself -->
+        <!-- Always upright: on a phone that lies on its side, the app turns its icons itself. Only
+             the picture picker turns the screen then, and the camera must go on behind it. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.JustTrace"
@@ -37,12 +39,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Behind the picture picker while the phone lies on its side, to turn the picker too -->
-        <activity
-            android:name=".ui.TurnedPickerActivity"
-            android:exported="false"
-            android:theme="@style/Theme.JustTrace.Picker" />
 
         <!-- Don't ask Google Play services for an emoji font at startup: the app shows no emoji -->
         <provider

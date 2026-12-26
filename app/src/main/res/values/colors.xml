@@ -4,8 +4,4 @@
 
     <!-- The window while the app starts, and the permission screen -->
     <color name="window_background">#141218</color>
-
-    <!-- Behind the picture picker on a phone that lies on its side. Android darkens it to about a
-         third there, which brings this blue of the buttons close to the panels. -->
-    <color name="picker_background">#1F7AA5</color>
 </resources>

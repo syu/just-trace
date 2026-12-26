@@ -1,7 +1,6 @@
 package syu.justtrace.ui
 
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -64,9 +63,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
     KeepScreenOn()
 
     val context = LocalContext.current
-    val imagePicker = rememberLauncherForActivityResult(PickImage()) { uri ->
-        if (uri != null) model.open(context.applicationContext.contentResolver, uri)
-    }
+    val imagePicker = rememberPicturePicker { model.open(context.applicationContext.contentResolver, it) }
     LaunchedEffect(model.openFailed) {
         if (model.openFailed) {
             Toast.makeText(context, R.string.image_failed, Toast.LENGTH_LONG).show()
@@ -89,8 +86,9 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
         label = "zoom"
     )
 
-    SlantSensor(enabled = model.measuresTilt, onSlant = model::tiltMeasured)
-    HoldSensor(enabled = !model.locked, onHold = model::holdSensed)
+    // Both tell what they sense as it is on the screen, which isn't turned for the picker for long
+    SlantSensor(enabled = model.measuresTilt && !imagePicker.screenTurned, onSlant = model::tiltMeasured)
+    HoldSensor(enabled = !model.locked && !imagePicker.screenTurned, onHold = model::holdSensed)
     val iconTurn = animateFloatAsState(model.hold.degrees, label = "icon turn")
 
     val frames = remember { PreviewFrames() }
@@ -118,8 +116,8 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             }
         }.invokeOnCompletion { lookingForPaper = false }
     }
-    LaunchedEffect(model.paperFitPending) {
-        if (model.paperFitPending) {
+    LaunchedEffect(model.paperFitPending, imagePicker.screenTurned) {
+        if (model.paperFitPending && !imagePicker.screenTurned) {
             model.paperFitStarted()
             fitToPaper(quietly = true, wait = CAMERA_START_MILLIS)
         }
@@ -167,17 +165,20 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             onPlacementChange = model::changePlacement,
             onCameraZoom = model::zoomBy,
             modifier = Modifier
+                .quarterTurned(imagePicker.contentTurn)
                 .fillMaxSize()
                 .semantics { if (hintText != null) contentDescription = hintText }
         )
 
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.quarterTurned(imagePicker.contentTurn).fillMaxSize()) {
             CompositionLocalProvider(LocalIconTurn provides iconTurn) { TopBar(model) }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .onGloballyPositioned {
+                        // The bars take other room on a turned screen, only for a moment
+                        if (imagePicker.screenTurned) return@onGloballyPositioned
                         val screen = it.parentLayoutCoordinates?.size?.toSize() ?: return@onGloballyPositioned
                         val top = it.positionInParent().y
                         measuredSpace = ClearSpace(screen, maxOf(top, statusBar), top + it.size.height)
@@ -201,7 +202,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             CompositionLocalProvider(LocalIconTurn provides iconTurn) {
                 ControlPanel(
                     model = model,
-                    onOpenImage = { imagePicker.launch(model.hold) },
+                    onOpenImage = { imagePicker.open(model.hold) },
                     onFitToPaper = if (lookingForPaper) null else { { fitToPaper() } },
                     onReset = if (lookingForPaper) null else {
                         {
