@@ -189,4 +189,38 @@ class PlacementTest {
             assertEquals(false to true, upsideDown.flipHorizontal to upsideDown.flipVertical)
         }
     }
+
+    private val picture = Size(400f, 300f)
+    private val space = ClearSpace(Size(1000f, 2000f), top = 100f, bottom = 1700f)
+    private val lessSpace = ClearSpace(Size(1000f, 2000f), top = 300f, bottom = 1300f)
+
+    private fun PicturePlace.on(bars: ClearSpace, hold: Hold = Hold.UPRIGHT) = placement(bars, picture, 0.6f, hold)
+
+    @Test
+    fun aNewPictureFollowsTheBarsAndTheHold() {
+        for (hold in Hold.entries) {
+            assertEquals(space.startFor(picture, 0.6f, hold), PicturePlace().on(space, hold))
+            assertEquals(lessSpace.startFor(picture, 0.6f, hold), PicturePlace().on(lessSpace, hold))
+        }
+    }
+
+    @Test
+    fun aPictureThatStaysWhenTheBarsChangeStillFollowsTheHold() {
+        val kept = PicturePlace().whateverTheBars(space)
+        for (hold in Hold.entries) assertEquals(space.startFor(picture, 0.6f, hold), kept.on(lessSpace, hold))
+        assertEquals("the first bars count", kept, kept.whateverTheBars(lessSpace))
+    }
+
+    @Test
+    fun aPictureThatWasPutSomewhereFollowsNothing() {
+        val put = PicturePlace(Placement(offset = Offset(0.1f, 0f)))
+        assertEquals(put.moved, put.on(space, Hold.TOP_LEFT))
+        assertEquals(put, put.whateverTheBars(space))
+    }
+
+    @Test
+    fun withoutBarsOrAPictureThePlaceIsStillUpright() {
+        assertEquals(Hold.TOP_LEFT.quarterTurns, PicturePlace().placement(null, picture, 0.6f, Hold.TOP_LEFT).quarterTurns)
+        assertEquals(Hold.TOP_LEFT.quarterTurns, PicturePlace().placement(space, null, 0.6f, Hold.TOP_LEFT).quarterTurns)
+    }
 }

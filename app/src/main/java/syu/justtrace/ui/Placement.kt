@@ -174,6 +174,23 @@ data class ClearSpace(val screen: Size, val top: Float, val bottom: Float) {
         other.copy(top = lerp(top, other.top, part), bottom = lerp(bottom, other.bottom, part))
 }
 
+/**
+ * Where the picture is: where it was put, [moved], or while that is null where it starts, upright
+ * for the person however they turn the phone. It then starts between the bars, or in the [space]
+ * that is kept for it.
+ */
+internal data class PicturePlace(val moved: Placement? = null, val space: ClearSpace? = null) {
+
+    /** The place on the screen of a [picture] of that size, between the [bars] of now. */
+    fun placement(bars: ClearSpace?, picture: Size?, fit: Float, hold: Hold): Placement {
+        val start = picture?.let { (space ?: bars)?.startFor(it, fit, hold) }
+        return moved ?: start ?: Placement(quarterTurns = hold.quarterTurns)
+    }
+
+    /** This place, but one that no longer changes with the [bars]. */
+    fun whateverTheBars(bars: ClearSpace?) = if (moved == null && space == null) copy(space = bars) else this
+}
+
 /** The size of this picture in pixels. */
 internal val Bitmap.size get() = Size(width.toFloat(), height.toFloat())
 
