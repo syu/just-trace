@@ -218,6 +218,51 @@ class PlacementTest {
         assertEquals(put, put.whateverTheBars(space))
     }
 
+    // A sheet as it lies on the screen, a little turned
+    private val sheet = SheetFit(Slant(), Offset(50f, -100f), Size(600f, 800f), 5f, space.screen)
+
+    private fun PicturePlace.fitted(hold: Hold) = fittedTo(sheet, on(this@PlacementTest.space, hold), hold, picture, 0.6f)
+
+    /** Where a point of the picture is, for someone who looks at the phone in this [hold]. */
+    private fun Placement.cornerSeen(hold: Hold) =
+        copy(offset = Offset.Zero, twist = 0f).toFlatView(Size(1f, 1f)).map(Offset(30f, 10f)).rotatedBy(-hold.degrees)
+
+    @Test
+    fun fittingAgainAfterThePhoneTurnedTurnsThePictureUpright() {
+        for (before in Hold.entries) for (after in Hold.entries) {
+            // Moved and turned a little by the fingers, which doesn't say which side is up
+            val put = PicturePlace().fitted(before).let {
+                it.changedTo(it.moved!!.copy(offset = Offset(0.1f, 0f), twist = 8f), after)
+            }
+            val again = put.fitted(after)
+            val message = "$before $after"
+            assertEquals(message, 0, again.moved!!.copy(twist = 0f).seenFrom(after).shownRotation)
+            // Just like a new picture fitted in this hold, also in its size
+            assertEquals(message, PicturePlace().fitted(after), again)
+        }
+    }
+
+    @Test
+    fun fittingKeepsTheTurnAndTheFlipsChosenInThisHold() {
+        for (before in Hold.entries) for (hold in Hold.entries) {
+            val put = PicturePlace().fitted(before)
+            for (chosen in listOf(put.moved!!.turnedBy(1), put.moved.flippedHorizontally(true, hold))) {
+                val again = put.changedTo(chosen, hold).fitted(hold)
+                assertEquals("$before $hold", 0f, (again.moved!!.cornerSeen(hold) - chosen.cornerSeen(hold)).getDistance(), 0.01f)
+            }
+        }
+    }
+
+    @Test
+    fun aTurnOrFlipChosenBeforeThePhoneTurnedLooksTheSameAfterFitting() {
+        for (flips in 0..3) for (quarter in 0..3) for (before in Hold.entries) for (after in Hold.entries) {
+            val chosen = Placement(quarterTurns = quarter, flipHorizontal = flips % 2 == 1, flipVertical = flips > 1)
+            val fitted = PicturePlace().changedTo(chosen, before).fitted(after)
+            val difference = fitted.moved!!.cornerSeen(after) - chosen.cornerSeen(before)
+            assertEquals("$before $after $chosen", 0f, difference.getDistance(), 0.01f)
+        }
+    }
+
     @Test
     fun withoutBarsOrAPictureThePlaceIsStillUpright() {
         assertEquals(Hold.TOP_LEFT.quarterTurns, PicturePlace().placement(null, picture, 0.6f, Hold.TOP_LEFT).quarterTurns)

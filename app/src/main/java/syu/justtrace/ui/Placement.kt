@@ -178,13 +178,41 @@ data class ClearSpace(val screen: Size, val top: Float, val bottom: Float) {
  * Where the picture is: where it was put, [moved], or while that is null where it starts, upright
  * for the person however they turn the phone. It then starts between the bars, or in the [space]
  * that is kept for it.
+ *
+ * @property chosenIn how the phone was held when the picture's quarter turns and flips were last
+ * chosen, or null while it is where it starts
  */
-internal data class PicturePlace(val moved: Placement? = null, val space: ClearSpace? = null) {
+internal data class PicturePlace(
+    val moved: Placement? = null,
+    val space: ClearSpace? = null,
+    val chosenIn: Hold? = null
+) {
 
     /** The place on the screen of a [picture] of that size, between the [bars] of now. */
     fun placement(bars: ClearSpace?, picture: Size?, fit: Float, hold: Hold): Placement {
         val start = picture?.let { (space ?: bars)?.startFor(it, fit, hold) }
         return moved ?: start ?: Placement(quarterTurns = hold.quarterTurns)
+    }
+
+    /**
+     * The picture put at [placement] by someone who holds the phone in this [hold]. Moving it says
+     * nothing about which of its sides is up, but a quarter turn or a flip does.
+     */
+    fun changedTo(placement: Placement, hold: Hold): PicturePlace {
+        val sameWayUp = moved != null && moved.quarterTurns == placement.quarterTurns &&
+            moved.flipHorizontal == placement.flipHorizontal && moved.flipVertical == placement.flipVertical
+        return PicturePlace(placement, chosenIn = if (sameWayUp) chosenIn else hold)
+    }
+
+    /**
+     * A [picture] of that size, which is at [placement] in this place, fitted to the [sheet] as
+     * [Placement.fittedTo] does. It is first turned as far as the phone was since the picture's
+     * side that is up was chosen, so that in this [hold] the same side is up.
+     */
+    fun fittedTo(sheet: SheetFit, placement: Placement, hold: Hold, picture: Size, fit: Float): PicturePlace {
+        val turned = placement.turnedBy(hold.quarterTurns - (chosenIn ?: hold).quarterTurns)
+        val fitted = turned.fittedTo(sheet.size, sheet.centre, sheet.angle, sheet.view, picture, fit)
+        return PicturePlace(fitted, chosenIn = hold)
     }
 
     /** This place, but one that no longer changes with the [bars]. */

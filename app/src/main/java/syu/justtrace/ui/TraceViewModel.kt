@@ -72,7 +72,7 @@ class TraceViewModel : ViewModel() {
      */
     fun changePlacement(undoable: Boolean = true, change: (Placement) -> Placement) {
         if (undoable) rememberForUndo()
-        place = PicturePlace(change(placement))
+        place = place.changedTo(change(placement), hold)
     }
 
     /** Brings back the picture's place, and the tilt Paper changed, before the latest change. */
@@ -175,7 +175,8 @@ class TraceViewModel : ViewModel() {
     }
 
     /**
-     * Takes the tilt from the [sheet] found on the screen, and fits the picture to the sheet.
+     * Takes the tilt from the [sheet] found on the screen, and fits the picture to the sheet. If
+     * the phone was turned since the picture was put where it is, the picture turns with it.
      * Nothing changes while [locked].
      */
     internal fun fitToPaper(sheet: SheetFit, undoable: Boolean = true) {
@@ -184,9 +185,7 @@ class TraceViewModel : ViewModel() {
         if (undoable) rememberForUndo(withTilt = true)
         tiltSource = TiltSource.PAPER
         manualSlant = sheet.slant
-        place = PicturePlace(
-            placement.fittedTo(sheet.size, sheet.centre, sheet.angle, sheet.view, image.size, fit)
-        )
+        place = place.fittedTo(sheet, placement, hold, image.size, fit)
     }
 
     /**
@@ -212,7 +211,7 @@ class TraceViewModel : ViewModel() {
             if (!value) {
                 controlsShown = true
             } else if (!showsHint) {
-                place = PicturePlace(placement)
+                place = place.changedTo(placement, hold)
             }
         }
     private var lockState by mutableStateOf(false)
