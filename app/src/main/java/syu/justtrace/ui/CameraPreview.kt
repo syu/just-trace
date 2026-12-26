@@ -95,7 +95,11 @@ fun CameraPreview(
     fun split() = splitZoom(zoom(), abilities.minZoom, abilities.maxZoom)
 
     DisposableEffect(frames) {
-        frames?.source = { previewView.bitmap?.let { PreviewFrame(it, split().previewScale, zoom()) } }
+        frames?.source = {
+            // Just before its first frame, as after the camera was closed, the view gives an empty one
+            val shows = previewView.previewStreamState.value == PreviewView.StreamState.STREAMING
+            if (shows) previewView.bitmap?.let { PreviewFrame(it, split().previewScale, zoom()) } else null
+        }
         onDispose { frames?.source = null }
     }
 
