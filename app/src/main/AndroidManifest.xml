@@ -41,7 +41,8 @@
         <!-- Behind the picture picker while the phone lies on its side, to turn the picker too -->
         <activity
             android:name=".ui.TurnedPickerActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:theme="@style/Theme.JustTrace.Picker" />
 
         <!-- Don't ask Google Play services for an emoji font at startup: the app shows no emoji -->
         <provider
