@@ -24,7 +24,7 @@ import androidx.camera.core.SurfaceOrientedMeteringPointFactory
  * at the distance it already has.
  */
 
-/** Reads from every camera frame how far away the lens is focused. */
+/** Reads from every camera frame how far away the lens is focused, and counts the [frames]. */
 internal class FocusReader : CameraCaptureSession.CaptureCallback() {
 
     /** In the camera's own unit; null until the camera has told it. */
@@ -32,12 +32,15 @@ internal class FocusReader : CameraCaptureSession.CaptureCallback() {
     var distance: Float? = null
         private set
 
+    val frames = FrameCounter()
+
     override fun onCaptureCompleted(
         session: CameraCaptureSession,
         request: CaptureRequest,
         result: TotalCaptureResult
     ) {
         result.get(CaptureResult.LENS_FOCUS_DISTANCE)?.let { distance = it }
+        frames.add()
     }
 
     @OptIn(ExperimentalCamera2Interop::class)

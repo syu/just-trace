@@ -106,7 +106,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
     // A tap on Paper says why the sheet wasn't found. A new picture, once the camera is back from
     // the picture picker, and a reset picture are fitted only if a sheet is in view, without a word
     // otherwise. A reset is undone together with its fit.
-    fun fitToPaper(quietly: Boolean = false, wait: Long = 0L, undoable: Boolean = true) {
+    fun fitToPaper(quietly: Boolean = false, wait: Long = ZOOM_BACK_MILLIS, undoable: Boolean = true) {
         lookingForPaper = true
         paperMessage = null
         scope.launch {
@@ -218,6 +218,9 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
 
 // How long a new picture waits for the camera to show a frame before it is fitted to the paper
 private const val CAMERA_START_MILLIS = 3000L
+
+// How long a tap on Paper waits for a frame, as the camera is without one until its zoom is back
+private const val ZOOM_BACK_MILLIS = 1000L
 
 // As long as a long toast
 private const val PAPER_MESSAGE_MILLIS = 3500L

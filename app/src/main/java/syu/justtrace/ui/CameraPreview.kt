@@ -25,6 +25,11 @@ import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Camera preview with zoom, flashlight and focus lock.
@@ -64,6 +69,8 @@ fun CameraPreview(
     // The camera closes whenever the app is in the background, and forgets its settings then
     var isOpen by remember { mutableStateOf(false) }
     var hasFailed by remember { mutableStateOf(false) }
+    // True from when the camera opens until it shows the zoom it had before
+    var zoomIsComing by remember { mutableStateOf(false) }
 
     val focusReader = remember { FocusReader() }
     // The locked focus, kept so that it is the same after the camera was closed
@@ -97,7 +104,7 @@ fun CameraPreview(
     DisposableEffect(frames) {
         frames?.source = {
             // Just before its first frame, as after the camera was closed, the view gives an empty one
-            val shows = previewView.previewStreamState.value == PreviewView.StreamState.STREAMING
+            val shows = previewView.previewStreamState.value == PreviewView.StreamState.STREAMING && !zoomIsComing
             if (shows) previewView.bitmap?.let { PreviewFrame(it, split().previewScale, zoom()) } else null
         }
         onDispose { frames?.source = null }
@@ -106,9 +113,17 @@ fun CameraPreview(
     // Null while the camera is closed, so every setting is applied again when it opens
     val control = remember(camera, isOpen) { camera?.cameraControl?.takeIf { isOpen } }
 
-    // Ask the camera for the part of the zoom it supports
+    // Ask the camera for the part of the zoom it supports. It opens at 1x. Asked for less before its
+    // first frame, the Galaxy S24 says it does that but stays with its main lens, so wait for one.
     LaunchedEffect(control) {
-        if (control != null) snapshotFlow { split().cameraZoom }.collect { control.setZoomRatio(it) }
+        zoomIsComing = control != null && split().cameraZoom != 1f
+        if (control == null) return@LaunchedEffect
+        focusReader.frames.await(1)
+        launch {
+            focusReader.frames.await(ZOOM_FRAMES)
+            zoomIsComing = false
+        }
+        snapshotFlow { split().cameraZoom }.collect { control.setZoomRatio(it) }
     }
     LaunchedEffect(control, flashlight) { control?.enableTorch(flashlight) }
     LaunchedEffect(control, focusLocked) {
@@ -166,6 +181,26 @@ class PreviewFrames {
  * by [previewScale] about its middle for zoom the camera can't do itself.
  */
 internal class PreviewFrame(val bitmap: Bitmap, val previewScale: Float, val zoom: Float)
+
+/** Counts the camera's frames as they come, on any thread. */
+internal class FrameCounter {
+    private val count = MutableStateFlow(0L)
+
+    fun add() = count.update { it + 1 }
+
+    /** Waits until [more] frames have come from now on, but no longer than [FRAMES_MILLIS]. */
+    suspend fun await(more: Int) {
+        val last = count.value + more
+        withTimeoutOrNull(FRAMES_MILLIS) { count.first { it >= last } }
+    }
+}
+
+// How many frames after it is asked for a zoom the camera shows it: the Galaxy S24 took up to 10 to
+// change to its wide lens
+private const val ZOOM_FRAMES = 15
+
+// A camera that is slow in the dark, or tells of no frames, doesn't hold up the zoom for longer
+internal const val FRAMES_MILLIS = 1000L
 
 // Long enough for a slow camera to open before the next try
 private const val RECONNECT_MILLIS = 4000L
