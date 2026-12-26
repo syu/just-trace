@@ -38,6 +38,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Behind the picture picker while the phone lies on its side, to turn the picker too -->
+        <activity
+            android:name=".ui.TurnedPickerActivity"
+            android:exported="false" />
+
         <!-- Don't ask Google Play services for an emoji font at startup: the app shows no emoji -->
         <provider
             android:name="androidx.startup.InitializationProvider"

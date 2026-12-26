@@ -2,7 +2,6 @@ package syu.justtrace.ui
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -65,7 +64,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
     KeepScreenOn()
 
     val context = LocalContext.current
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val imagePicker = rememberLauncherForActivityResult(PickImage()) { uri ->
         if (uri != null) model.open(context.applicationContext.contentResolver, uri)
     }
     LaunchedEffect(model.openFailed) {
@@ -202,7 +201,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             CompositionLocalProvider(LocalIconTurn provides iconTurn) {
                 ControlPanel(
                     model = model,
-                    onOpenImage = { imagePicker.launch("image/*") },
+                    onOpenImage = { imagePicker.launch(model.hold) },
                     onFitToPaper = if (lookingForPaper) null else { { fitToPaper() } },
                     onReset = if (lookingForPaper) null else {
                         {
