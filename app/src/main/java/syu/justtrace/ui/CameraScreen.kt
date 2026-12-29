@@ -54,6 +54,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import syu.justtrace.R
 
@@ -103,23 +104,33 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             paperMessage = null
         }
     }
-    // A tap on Paper says why the sheet wasn't found. A new picture, once the camera is back from
-    // the picture picker, and a reset picture are fitted only if a sheet is in view, without a word
-    // otherwise. A reset is undone together with its fit.
-    fun fitToPaper(quietly: Boolean = false, wait: Long = ZOOM_BACK_MILLIS, undoable: Boolean = true) {
+    suspend fun look(wait: Long = ZOOM_WAIT_MILLIS): PaperLook {
+        snapshotFlow { shownZoom.value == model.zoomRatio }.first { it }
+        return lookForPaper(frames, model.camera.focalShare, wait)
+    }
+    fun whileLookingForPaper(work: suspend () -> Unit) {
         lookingForPaper = true
         paperMessage = null
-        scope.launch {
-            when (val look = lookForPaper(frames, model.camera.focalShare, wait)) {
-                is PaperLook.Seen -> model.fitToPaper(look.sheet, undoable)
-                is PaperLook.Unseen -> if (!quietly) paperMessage = look.message
-            }
-        }.invokeOnCompletion { lookingForPaper = false }
+        scope.launch { work() }.invokeOnCompletion { lookingForPaper = false }
     }
-    LaunchedEffect(model.paperFitPending, imagePicker.screenTurned) {
-        if (model.paperFitPending && !imagePicker.screenTurned) {
+
+    // A tap on Paper says why the sheet wasn't found. A reset picture is fitted only if a sheet is in
+    // view, without a word otherwise, and is undone together with its fit.
+    fun fitToPaper(quietly: Boolean = false, undoable: Boolean = true) = whileLookingForPaper {
+        val look = look()
+        val sheet = (look as? PaperLook.Seen)?.sheet
+        if (sheet != null) model.fitToPaper(sheet, undoable) else if (!quietly) paperMessage = look.problem
+    }
+    fun zoomToPaper() = whileLookingForPaper {
+        val look = zoomToPaper(model) { look() }
+        if (look is PaperLook.Unseen) paperMessage = look.message
+    }
+    // A new picture, once the camera is back from the picture picker, is fitted like a reset one. If
+    // nobody has chosen a zoom yet, the camera first zooms to the paper.
+    LaunchedEffect(model.paperFitPending, imagePicker.screenTurned, lookingForPaper) {
+        if (model.paperFitPending && !imagePicker.screenTurned && !lookingForPaper) {
             model.paperFitStarted()
-            fitToPaper(quietly = true, wait = CAMERA_START_MILLIS)
+            whileLookingForPaper { fitNewPicture(model) { look(CAMERA_START_MILLIS) } }
         }
     }
 
@@ -159,7 +170,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             bitmap = model.shownImage.takeUnless { hintHidden },
             fit = model.fit,
             opacity = { model.opacity },
-            placement = { model.placement },
+            placement = { model.placementAt(shownZoom.value) },
             warp = { size -> viewWarp(model.slant, model.camera.focalShare, size, shownZoom.value) },
             locked = model.locked,
             onPlacementChange = model::changePlacement,
@@ -171,7 +182,9 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
         )
 
         Column(modifier = Modifier.quarterTurned(imagePicker.contentTurn).fillMaxSize()) {
-            CompositionLocalProvider(LocalIconTurn provides iconTurn) { TopBar(model) }
+            CompositionLocalProvider(LocalIconTurn provides iconTurn) {
+                TopBar(model, onZoomToPaper = if (lookingForPaper) null else { { zoomToPaper() } })
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -219,8 +232,8 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
 // How long a new picture waits for the camera to show a frame before it is fitted to the paper
 private const val CAMERA_START_MILLIS = 3000L
 
-// How long a tap on Paper waits for a frame, as the camera is without one until its zoom is back
-private const val ZOOM_BACK_MILLIS = 1000L
+// How long a tap waits for a frame, as the camera gives none until it shows the zoom it was asked for
+private const val ZOOM_WAIT_MILLIS = 2000L
 
 // As long as a long toast
 private const val PAPER_MESSAGE_MILLIS = 3500L

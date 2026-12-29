@@ -90,7 +90,8 @@ data class Placement(
         rotation: Float,
         screen: Size
     ): Placement {
-        val newZoom = (zoom * zoomChange).coerceIn(MIN_ZOOM, MAX_ZOOM)
+        // The camera's zoom may have taken the picture past the limits, see [zoomedBy]
+        val newZoom = (zoom * zoomChange).coerceIn(minOf(MIN_ZOOM, zoom), maxOf(MAX_ZOOM, zoom))
         val fingers = centroid - screen.center
         val centre = centreOn(screen)
         val moved = fingers + pan + ((centre - fingers) * (newZoom / zoom)).rotatedBy(rotation)
@@ -136,6 +137,13 @@ data class Placement(
         val local = toFlatView(screen).inverse().map(point - screen.center) / scaleOn(screen, picture, fit)
         return abs(local.x) <= picture.width / 2 && abs(local.y) <= picture.height / 2
     }
+
+    /**
+     * The same place on the paper after the camera zoomed in [change] times: in the flat view the
+     * paper only grows about the middle. Even a size that fingers can't give is kept, or the
+     * picture would leave its place.
+     */
+    fun zoomedBy(change: Float) = copy(offset = offset * change, zoom = zoom * change)
 
     private fun centreOn(screen: Size) = Offset(offset.x * screen.width, offset.y * screen.height)
 
@@ -214,6 +222,12 @@ internal data class PicturePlace(
         val fitted = turned.fittedTo(sheet.size, sheet.centre, sheet.angle, sheet.view, picture, fit)
         return PicturePlace(fitted, chosenIn = hold)
     }
+
+    /**
+     * This place on the paper after the camera zoomed in [change] times. A picture that is still
+     * where it starts isn't on the paper yet, and stays there.
+     */
+    fun zoomedBy(change: Float) = copy(moved = moved?.zoomedBy(change))
 
     /** This place, but one that no longer changes with the [bars]. */
     fun whateverTheBars(bars: ClearSpace?) = if (moved == null && space == null) copy(space = bars) else this

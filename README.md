@@ -11,6 +11,7 @@ The phone can lean, up to about 40°: the app corrects the picture, so the drawi
 - Tilt correction for a phone that doesn't look straight down: measured by the phone, or set by hand
 - Fit to paper: finds the sheet in the camera view and fits the picture to its size, angle and tilt.
   It needs the whole sheet in view, on a darker surface
+- Fit to screen: zooms the camera so that the sheet fills the screen
 - Move, resize and turn the picture with your fingers; rotate by 90°, flip or reset it with buttons
 - Undo for changes to the picture's place
 - Lock that keeps the picture in place while you draw, and hides the other controls

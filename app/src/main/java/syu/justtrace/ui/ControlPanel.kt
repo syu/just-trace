@@ -203,11 +203,11 @@ private fun UnlockButton(model: TraceViewModel, modifier: Modifier = Modifier) {
  * are shown, and otherwise there is no bar. Swiping it up hides both bars.
  */
 @Composable
-fun TopBar(model: TraceViewModel, modifier: Modifier = Modifier) {
+fun TopBar(model: TraceViewModel, onZoomToPaper: (() -> Unit)?, modifier: Modifier = Modifier) {
     // One bar for each use, so a bar keeps what it shows while it slides away
     val shown = model.controlsVisible
     Box(modifier = modifier) {
-        TopBarPart(model, shown && model.openPanel == Panel.TURN) { ZoomControl(model) }
+        TopBarPart(model, shown && model.openPanel == Panel.TURN) { ZoomControl(model, onZoomToPaper) }
         TopBarPart(model, shown && model.openPanel == Panel.OUTLINE) { OpacityControl(model) }
         TopBarPart(model, shown && model.openPanel == null && model.showsHint) {
             PrivacyPolicyLink(Modifier.align(Alignment.End))
@@ -251,18 +251,27 @@ private fun OpacityControl(model: TraceViewModel) {
     )
 }
 
-/** The zoom slider, with the flashlight and focus lock if the camera has them. */
+/**
+ * The zoom slider, with the button that zooms to the paper, and the flashlight and focus lock if the
+ * camera has them.
+ */
 @Composable
-private fun ZoomControl(model: TraceViewModel) {
+private fun ZoomControl(model: TraceViewModel, onZoomToPaper: (() -> Unit)?) {
     val range = model.zoomRange
     Row(verticalAlignment = Alignment.CenterVertically) {
         NamedSlider(
             name = stringResource(R.string.zoom),
             shownValue = stringResource(R.string.zoom_value, model.zoomRatio),
             value = sliderForZoom(model.zoomRatio, range),
-            onValueChange = { model.zoomRatio = zoomForSlider(it, range) },
+            onValueChange = { model.zoomByHand(zoomForSlider(it, range)) },
             valueRange = zoomSliderPositions(range),
             modifier = Modifier.weight(1f)
+        )
+        IconControl(
+            icon = ZoomToPaperIcon,
+            description = stringResource(R.string.zoom_to_paper),
+            enabled = onZoomToPaper != null,
+            onClick = { onZoomToPaper?.invoke() }
         )
         if (model.camera.hasFlashlight) {
             ToggleControl(

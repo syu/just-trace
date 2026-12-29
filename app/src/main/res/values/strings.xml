@@ -37,6 +37,7 @@
     <string name="reset_picture">Reset Picture</string>
     <string name="measure_tilt">Measure the tilt automatically</string>
     <string name="fit_to_paper">Fit the picture to the paper</string>
+    <string name="zoom_to_paper">Fit the paper to the screen</string>
 
     <!-- Messages -->
     <string name="image_failed">This picture can\'t be opened. Try another one.</string>

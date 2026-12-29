@@ -26,9 +26,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -69,7 +69,7 @@ fun CameraPreview(
     // The camera closes whenever the app is in the background, and forgets its settings then
     var isOpen by remember { mutableStateOf(false) }
     var hasFailed by remember { mutableStateOf(false) }
-    // True from when the camera opens until it shows the zoom it had before
+    // True from when the camera is asked for a zoom until it shows it
     var zoomIsComing by remember { mutableStateOf(false) }
 
     val focusReader = remember { FocusReader() }
@@ -103,7 +103,8 @@ fun CameraPreview(
 
     DisposableEffect(frames) {
         frames?.source = {
-            // Just before its first frame, as after the camera was closed, the view gives an empty one
+            // Just before its first frame, as after the camera was closed, the view gives an empty one.
+            // While the zoom changes, a frame shows less or more than the zoom says.
             val shows = previewView.previewStreamState.value == PreviewView.StreamState.STREAMING && !zoomIsComing
             if (shows) previewView.bitmap?.let { PreviewFrame(it, split().previewScale, zoom()) } else null
         }
@@ -119,11 +120,16 @@ fun CameraPreview(
         zoomIsComing = control != null && split().cameraZoom != 1f
         if (control == null) return@LaunchedEffect
         focusReader.frames.await(1)
-        launch {
-            focusReader.frames.await(ZOOM_FRAMES)
-            zoomIsComing = false
+        var asked = 1f
+        snapshotFlow { split().cameraZoom }.collectLatest {
+            if (it != asked) zoomIsComing = true
+            asked = it
+            control.setZoomRatio(it)
+            if (zoomIsComing) {
+                focusReader.frames.await(ZOOM_FRAMES)
+                zoomIsComing = false
+            }
         }
-        snapshotFlow { split().cameraZoom }.collect { control.setZoomRatio(it) }
     }
     LaunchedEffect(control, flashlight) { control?.enableTorch(flashlight) }
     LaunchedEffect(control, focusLocked) {

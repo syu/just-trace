@@ -20,11 +20,21 @@ import kotlin.math.sqrt
 private const val MAX_ASPECT = 4f
 
 /**
+ * How far from the middle of the screen to its edge a sheet that fills it may reach. The desk left
+ * around the sheet is what it is found by the next time.
+ */
+internal const val SCREEN_SHARE = 0.95f
+
+/**
  * A sheet of paper seen with a camera [slant] on a [view] of that size, as a rectangle in the flat
  * view of [slantMatrix]: its [centre], its [size], and the [angle] by which it is turned
  * clockwise, in degrees.
  */
-internal data class SheetFit(val slant: Slant, val centre: Offset, val size: Size, val angle: Float, val view: Size)
+internal data class SheetFit(val slant: Slant, val centre: Offset, val size: Size, val angle: Float, val view: Size) {
+
+    /** The same sheet after the camera zoomed in [change] times. */
+    fun zoomedBy(change: Float) = copy(centre = centre * change, size = size * change)
+}
 
 /**
  * The sheet whose [corners], clockwise from its top left as seen, are where a camera with a
@@ -43,6 +53,17 @@ internal fun fitSheet(corners: List<Offset>, focal: Float, size: Size): SheetFit
     val centre = (topLeft + topRight + bottomRight + bottomLeft) / 4f
     val angle = Math.toDegrees(atan2(top.y, top.x).toDouble()).toFloat()
     return SheetFit(slant, centre, Size(width, height), angle, size)
+}
+
+/**
+ * How much further the camera must zoom to show the sheet with these [corners] as large as a view
+ * of [size] has room for. The camera zooms about the middle of its view, so a sheet to one side
+ * stays smaller.
+ */
+internal fun zoomToFill(corners: List<Offset>, size: Size): Float {
+    val across = size.width / 2 / corners.maxOf { abs(it.x) }
+    val down = size.height / 2 / corners.maxOf { abs(it.y) }
+    return SCREEN_SHARE * minOf(across, down)
 }
 
 /**

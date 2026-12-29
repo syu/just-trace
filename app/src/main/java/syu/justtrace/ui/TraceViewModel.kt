@@ -55,6 +55,13 @@ class TraceViewModel : ViewModel() {
     val placement get() = place.placement(clearSpace, picture?.original?.size, fit, hold)
 
     /**
+     * Where the picture is drawn while the camera view, at [shownZoom], still glides to
+     * [zoomRatio]: on its place on the paper all the way, if it goes there with the paper.
+     */
+    fun placementAt(shownZoom: Float) =
+        if (followsZoom && shownZoom != zoomRatio) placement.zoomedBy(shownZoom / zoomRatio) else placement
+
+    /**
      * Where the picture is now, to be kept: the user's own picture stays there when the bars
      * change, as the paper may lie under it, while the instructions still follow them.
      */
@@ -66,6 +73,9 @@ class TraceViewModel : ViewModel() {
     /** Whether [undo] has anything to bring back. */
     val canUndo get() = undoSteps.isNotEmpty() && !locked
 
+    /** Whether [undo] would bring back the camera's zoom. */
+    internal val undoesZoom get() = undoSteps.lastOrNull()?.zoom != null
+
     /**
      * Changes where the picture is. Unless [undoable] is false, as for the later movements of a
      * drag that is undone as a whole, [undo] can bring back where it was.
@@ -75,7 +85,10 @@ class TraceViewModel : ViewModel() {
         place = place.changedTo(change(placement), hold)
     }
 
-    /** Brings back the picture's place, and the tilt Paper changed, before the latest change. */
+    /**
+     * Brings back the picture's place before the latest change, with the tilt or the zoom that the
+     * paper changed.
+     */
     fun undo() {
         if (locked) return
         val step = undoSteps.removeLastOrNull() ?: return
@@ -84,11 +97,21 @@ class TraceViewModel : ViewModel() {
             tiltSource = source
             manualSlant = slant
         }
+        step.zoom?.let {
+            zoomRatio = it.coerceIn(zoomRange)
+            followsZoom = place.moved != null
+        }
     }
 
-    private fun rememberForUndo(withTilt: Boolean = false) {
+    private fun rememberForUndo(withTilt: Boolean = false, withZoom: Boolean = false): UndoStep {
         if (undoSteps.size == MAX_UNDO_STEPS) undoSteps.removeAt(0)
-        undoSteps += UndoStep(keptPlace(), if (withTilt) tiltSource to manualSlant else null)
+        val step = UndoStep(
+            place = keptPlace(),
+            tilt = if (withTilt) tiltSource to manualSlant else null,
+            zoom = if (withZoom) zoomRatio else null
+        )
+        undoSteps += step
+        return step
     }
 
     /**
@@ -220,10 +243,67 @@ class TraceViewModel : ViewModel() {
     var outlineLevel: Float? by mutableStateOf(null)
 
     var zoomRatio by mutableStateOf(1f)
+        private set
+
+    /**
+     * Whether the zoom was set by hand or from the paper. Until then, the first picture that opens
+     * sets it from the paper.
+     */
+    var zoomChosen = false
+        private set
+
+    /** Whether the picture kept its place on the paper when [zoomRatio] last changed. */
+    private var followsZoom by mutableStateOf(false)
+
+    /** Sets the camera's zoom. The picture stays where it is on the screen. */
+    fun zoomByHand(zoom: Float) {
+        zoomRatio = zoom
+        followsZoom = false
+        zoomChosen = true
+    }
 
     /** Zooms the camera [change] times further, as far as it goes, as a pinch does. */
-    fun zoomBy(change: Float) {
-        zoomRatio = (zoomRatio * change).coerceIn(zoomRange)
+    fun zoomBy(change: Float) = zoomByHand((zoomRatio * change).coerceIn(zoomRange))
+
+    /** What undoes the zooms to the paper since the last [zoomToPaperDone]. */
+    private var paperZoomStep: UndoStep? = null
+
+    /**
+     * Zooms the camera to the paper, as far as it goes to [zoom]. A picture that was put somewhere
+     * keeps its place on the paper. Call [zoomToPaperDone] after the last one: [undo] brings all of
+     * them back at once, with the tilt if [withTilt], for a paper fit that follows with
+     * [fitToPaper] and `undoable = false`. Does nothing and returns false while [locked].
+     */
+    internal fun zoomToPaper(zoom: Float, withTilt: Boolean = false): Boolean {
+        if (locked) return false
+        if (paperZoomStep == null) paperZoomStep = rememberForUndo(withTilt, withZoom = true)
+        zoomWithPicture(zoom.coerceIn(zoomRange))
+        return true
+    }
+
+    /** Ends zooming to the paper. If the paper was not [found], the zoom from before comes back. */
+    internal fun zoomToPaperDone(found: Boolean) {
+        val step = paperZoomStep
+        if (found) {
+            zoomChosen = true
+        } else if (step != null) {
+            step.zoom?.let(::zoomWithPicture)
+            undoSteps.remove(step)
+        }
+        paperZoomStep = null
+    }
+
+    private fun zoomWithPicture(zoom: Float) {
+        val change = zoom / zoomRatio
+        place = place.zoomedBy(change)
+        // The picture may have been moved since the first zoom to the paper. Undoing that is to bring
+        // it back to its place on the paper too.
+        val first = undoSteps.indexOf(paperZoomStep)
+        if (first >= 0) {
+            for (i in first + 1..undoSteps.lastIndex) undoSteps[i] = undoSteps[i].zoomedBy(change)
+        }
+        followsZoom = place.moved != null
+        zoomRatio = zoom
     }
 
     var flashlight by mutableStateOf(false)
@@ -340,8 +420,10 @@ class TraceViewModel : ViewModel() {
 
 private enum class TiltSource { SENSOR, HAND, PAPER }
 
-/** The picture's place before a change, and the camera's tilt if the change set it. */
-private class UndoStep(val place: PicturePlace, val tilt: Pair<TiltSource, Slant>?)
+/** The picture's place before a change, and the camera's tilt and zoom if the change set them. */
+private class UndoStep(val place: PicturePlace, val tilt: Pair<TiltSource, Slant>?, val zoom: Float?) {
+    fun zoomedBy(change: Float) = UndoStep(place.zoomedBy(change), tilt, zoom)
+}
 
 // Older changes than this many can't be undone
 private const val MAX_UNDO_STEPS = 100

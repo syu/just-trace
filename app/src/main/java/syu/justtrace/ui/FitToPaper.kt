@@ -20,8 +20,20 @@ private const val FRAME_POLL_MILLIS = 100L
 
 /** What looking for the sheet of paper in the camera's view gave. */
 internal sealed interface PaperLook {
-    class Seen(val sheet: SheetFit) : PaperLook
-    class Unseen(@StringRes val message: Int) : PaperLook
+    /** Why a picture can't be fitted to what was seen, or null if it can. */
+    val problem: Int?
+
+    /**
+     * The sheet is in view, and fills the screen at the camera zoom [fillZoom]. [sheet] is null if
+     * a picture can't be fitted to it, as it is seen at too steep an angle.
+     */
+    class Seen(val fillZoom: Float, val sheet: SheetFit?) : PaperLook {
+        override val problem get() = if (sheet == null) R.string.paper_too_steep else null
+    }
+
+    class Unseen(@StringRes val message: Int) : PaperLook {
+        override val problem get() = message
+    }
 }
 
 /**
@@ -39,6 +51,72 @@ internal suspend fun lookForPaper(frames: PreviewFrames, focalShare: Float, wait
     }
     if (frame == null) return PaperLook.Unseen(R.string.paper_no_camera)
     return withContext(Dispatchers.Default) { lookForSheet(frame, focalShare) }
+}
+
+/**
+ * Zooms the camera so that the sheet of paper fills the screen, and returns the last [look] taken
+ * for it. If the sheet isn't wholly in view, it is looked for in the widest view the camera has.
+ * When there is no sheet there either, the zoom comes back. It stays as it is if the user zooms
+ * meanwhile.
+ *
+ * @param forNewPicture the user didn't ask for it: without any sign of a sheet, the zoom doesn't
+ * change. Otherwise it is looked for in the widest view then too, as paper that covers the whole
+ * view looks like no paper at all. Undoing the zoom also undoes a paper fit that follows, see
+ * [TraceViewModel.zoomToPaper].
+ * @param look looks for the sheet once the camera shows the model's zoom
+ */
+internal suspend fun zoomToPaper(
+    model: TraceViewModel,
+    forNewPicture: Boolean = false,
+    look: suspend () -> PaperLook
+): PaperLook {
+    var done = false
+    try {
+        while (true) {
+            val zoom = model.zoomRatio
+            val seen = look()
+            if (model.zoomRatio != zoom) {
+                done = true
+                return seen
+            }
+            if (seen is PaperLook.Seen) {
+                done = model.zoomToPaper(seen.fillZoom, withTilt = forNewPicture)
+                return seen
+            }
+            val mayBeWider = when ((seen as PaperLook.Unseen).message) {
+                R.string.paper_cut_off -> true
+                R.string.paper_no_camera -> false
+                else -> !forNewPicture
+            }
+            val widest = model.zoomRange.start
+            if (!mayBeWider || zoom <= widest || !model.zoomToPaper(widest, withTilt = forNewPicture)) return seen
+        }
+    } finally {
+        model.zoomToPaperDone(found = done)
+    }
+}
+
+/**
+ * Fits a picture that was just opened to the sheet of paper, if there is one. The first time, the
+ * camera zooms to the sheet before, and [TraceViewModel.undo] then brings back both.
+ */
+internal suspend fun fitNewPicture(model: TraceViewModel, look: suspend () -> PaperLook) {
+    if (model.zoomChosen) {
+        (look() as? PaperLook.Seen)?.sheet?.let(model::fitToPaper)
+        return
+    }
+    var zoomSeenAt = model.zoomRatio
+    val seen = zoomToPaper(model, forNewPicture = true) {
+        zoomSeenAt = model.zoomRatio
+        look()
+    }
+    if (seen !is PaperLook.Seen) return
+    // The zoom may have changed to a lens that sees from another place, so look again. If the sheet
+    // isn't found this time, it is about where the zoom should have taken it.
+    val sheet = (look() as? PaperLook.Seen)?.sheet
+        ?: seen.sheet?.zoomedBy(model.zoomRatio / zoomSeenAt)
+        ?: return
+    model.fitToPaper(sheet, undoable = !model.undoesZoom)
 }
 
 /** The size of the copy of a [width] x [height] frame that the sheet is looked for in. */
@@ -69,6 +147,8 @@ private fun lookForSheet(frame: PreviewFrame, focalShare: Float): PaperLook {
     val corners = search.corners.map {
         (Offset(it.x * toView.x, it.y * toView.y) - view.center) * frame.previewScale
     }
-    val sheet = fitSheet(corners, focalInView(focalShare, view, frame.zoom), view)
-    return if (sheet != null) PaperLook.Seen(sheet) else PaperLook.Unseen(R.string.paper_too_steep)
+    return PaperLook.Seen(
+        fillZoom = frame.zoom * zoomToFill(corners, view),
+        sheet = fitSheet(corners, focalInView(focalShare, view, frame.zoom), view)
+    )
 }

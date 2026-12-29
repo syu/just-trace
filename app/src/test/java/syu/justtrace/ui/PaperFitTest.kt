@@ -5,7 +5,9 @@ import androidx.compose.ui.geometry.Size
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 private const val FOCAL = 1500f
 
@@ -79,5 +81,42 @@ class PaperFitTest {
     @Test
     fun cornersInALineAreNoSheet() {
         assertNull(fit(listOf(Offset(0f, 0f), Offset(100f, 0f), Offset(200f, 0f), Offset(300f, 0f))))
+    }
+
+    // The sheet reaches SCREEN_SHARE of the way from the middle to the nearest edge of the screen
+    private fun assertFills(corners: List<Offset>, across: Boolean) {
+        val zoomed = corners.map { it * zoomToFill(corners, screen) }
+        val x = zoomed.maxOf { abs(it.x) } / (screen.width / 2)
+        val y = zoomed.maxOf { abs(it.y) } / (screen.height / 2)
+        assertEquals("across", SCREEN_SHARE, if (across) x else y, 0.001f)
+        assertTrue("the other way", (if (across) y else x) < SCREEN_SHARE)
+    }
+
+    @Test
+    fun aWideSheetFillsTheScreenAcross() {
+        assertFills(sheet, across = true)
+    }
+
+    @Test
+    fun aTallSheetFillsTheScreenFromTopToBottom() {
+        assertFills(sheet.map { Offset(it.x / 2, it.y * 3) }, across = false)
+    }
+
+    @Test
+    fun aSheetOffTheMiddleStaysWhollyInView() {
+        assertFills(sheet.map { it + Offset(60f, 0f) }, across = true)
+        assertFills(sheet.map { it / 2f + Offset(0f, -900f) }, across = false)
+    }
+
+    @Test
+    fun aSheetLargerThanTheScreenIsMadeSmaller() {
+        assertFills(sheet.map { it * 4f }, across = true)
+    }
+
+    @Test
+    fun aSheetIsWhereTheSameSheetIsFoundAfterZooming() {
+        val corners = seen(sheet.map { it.rotatedBy(20f) + Offset(50f, -30f) }, Slant(20f, 140f))
+        val zoomed = fitSheet(corners.map { it * 1.4f }, FOCAL * 1.4f, screen)
+        assertSheet(fit(corners)!!.zoomedBy(1.4f), zoomed)
     }
 }

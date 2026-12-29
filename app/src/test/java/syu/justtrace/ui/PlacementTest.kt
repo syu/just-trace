@@ -268,4 +268,13 @@ class PlacementTest {
         assertEquals(Hold.TOP_LEFT.quarterTurns, PicturePlace().placement(null, picture, 0.6f, Hold.TOP_LEFT).quarterTurns)
         assertEquals(Hold.TOP_LEFT.quarterTurns, PicturePlace().placement(space, null, 0.6f, Hold.TOP_LEFT).quarterTurns)
     }
+
+    @Test
+    fun movingAPictureThatTheCameraMadeVeryLargeOrSmallKeepsItsSize() {
+        for (zoom in listOf(8f, 0.05f)) {
+            val placement = Placement(zoom = zoom)
+            val moved = placement.followingFingers(Offset(10f, 10f), Offset(5f, 5f), 1f, 0f, Size(1080f, 2340f))
+            assertEquals(zoom, moved.zoom, 0f)
+        }
+    }
 }

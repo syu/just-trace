@@ -211,4 +211,118 @@ class TraceViewModelTest {
         model.undo()
         assertEquals(moved, model.placement)
     }
+
+    @Test
+    fun thePictureStaysOnThePaperWhenTheCameraZoomsToIt() {
+        model.changePlacement { Placement(offset = Offset(0.1f, -0.2f), zoom = 1.5f, twist = 10f) }
+        model.zoomToPaper(2f)
+        assertEquals(2f, model.zoomRatio, 0f)
+        assertEquals(Placement(offset = Offset(0.2f, -0.4f), zoom = 3f, twist = 10f), model.placement)
+        // While the camera view still glides from 1x, the picture is drawn as far as that has come
+        assertEquals(1.5f, model.placementAt(1f).zoom, 0.0001f)
+        assertEquals(model.placement, model.placementAt(2f))
+    }
+
+    @Test
+    fun thePictureDoesNotFollowAZoomByHand() {
+        model.changePlacement { Placement(zoom = 1.5f) }
+        model.zoomToPaper(2f)
+        model.zoomByHand(3f)
+        assertEquals(3f, model.placement.zoom, 0f)
+        assertEquals("while it glides", 3f, model.placementAt(2.5f).zoom, 0f)
+    }
+
+    @Test
+    fun aPictureNotPutAnywhereYetStaysAtItsStart() {
+        model.zoomToPaper(2f)
+        assertEquals(Placement(), model.placement)
+        assertEquals(Placement(), model.placementAt(1f))
+        model.holdSensed(Hold.TOP_LEFT)
+        assertEquals(0, model.placement.seenFrom(Hold.TOP_LEFT).shownRotation)
+    }
+
+    @Test
+    fun undoBringsBackTheZoomAndThePlaceTogether() {
+        val moved = Placement(offset = Offset(0.1f, 0f), zoom = 1.5f)
+        model.changePlacement { moved }
+        model.zoomToPaper(0.5f)
+        model.zoomToPaper(2f)
+        model.zoomToPaperDone(true)
+        model.undo()
+        assertEquals("both steps at once", 1f, model.zoomRatio, 0f)
+        assertEquals(moved, model.placement)
+        assertEquals("while it glides back", 3f, model.placementAt(2f).zoom, 0.0001f)
+    }
+
+    @Test
+    fun undoOfAnEarlierMoveLeavesTheZoom() {
+        model.changePlacement { Placement(zoom = 1.5f) }
+        model.zoomByHand(2f)
+        model.undo()
+        assertEquals(2f, model.zoomRatio, 0f)
+    }
+
+    @Test
+    fun aZoomThatFoundNoPaperLeavesNoTrace() {
+        val moved = Placement(offset = Offset(0.1f, 0f), zoom = 1.5f)
+        model.changePlacement { moved }
+        model.zoomByHand(1.5f)
+        model.zoomToPaper(0.5f)
+        model.zoomToPaperDone(false)
+        assertEquals(1.5f, model.zoomRatio, 0f)
+        assertEquals(moved.zoom, model.placement.zoom, 0.0001f)
+        model.undo()
+        assertFalse(model.canUndo)
+        assertEquals(Placement(), model.placement)
+    }
+
+    @Test
+    fun aMoveWhileThePaperIsLookedForIsUndoneToItsPlaceOnThePaper() {
+        for (found in listOf(true, false)) {
+            val model = TraceViewModel()
+            model.changePlacement { Placement(offset = Offset(0.1f, 0f), zoom = 1.5f) }
+            model.zoomToPaper(0.5f)
+            model.changePlacement { it.copy(offset = Offset(0.3f, 0.3f)) }
+            if (found) model.zoomToPaper(2f)
+            model.zoomToPaperDone(found)
+            model.undo()
+            val zoom = if (found) 2f else 1f
+            assertEquals(zoom, model.zoomRatio, 0f)
+            assertEquals(0.1f * zoom, model.placement.offset.x, 0.0001f)
+            assertEquals(1.5f * zoom, model.placement.zoom, 0.0001f)
+        }
+    }
+
+    @Test
+    fun aLockedPictureHoldsTheZoom() {
+        model.locked = true
+        model.zoomToPaper(2f)
+        assertEquals(1f, model.zoomRatio, 0f)
+    }
+
+    @Test
+    fun aPictureLockedWhileThePaperIsLookedForGetsItsZoomBack() {
+        model.changePlacement { Placement(zoom = 1.5f) }
+        model.zoomToPaper(0.5f)
+        model.locked = true
+        model.zoomToPaperDone(false)
+        assertEquals(1f, model.zoomRatio, 0f)
+        assertEquals(1.5f, model.placement.zoom, 0.0001f)
+    }
+
+    @Test
+    fun theZoomIsChosenOnceSetByHandOrFromThePaper() {
+        assertFalse(model.zoomChosen)
+        model.cameraReady(CameraAbilities(minZoom = 0.5f, maxZoom = 8f))
+        assertFalse(model.zoomChosen)
+        model.zoomToPaper(0.5f)
+        model.zoomToPaperDone(false)
+        assertFalse("no paper found", model.zoomChosen)
+        model.zoomToPaper(2f)
+        model.zoomToPaperDone(true)
+        assertTrue("from the paper", model.zoomChosen)
+        for (byHand in listOf<TraceViewModel.() -> Unit>({ zoomBy(1.2f) }, { zoomByHand(2f) })) {
+            assertTrue(TraceViewModel().apply(byHand).zoomChosen)
+        }
+    }
 }

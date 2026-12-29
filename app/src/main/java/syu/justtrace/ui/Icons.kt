@@ -154,6 +154,11 @@ internal val FocusLockIcon: ImageVector by lazy {
     )
 }
 
+// Frame corners around a sheet of paper with a folded corner: the paper fills the screen
+internal val ZoomToPaperIcon: ImageVector by lazy {
+    pathIcon("ZoomToPaper", FRAME_CORNERS + "M8 6.5h5l3 3v8H8zM9.6 8.1v7.8h4.8v-5.7l-2.1-2.1z")
+}
+
 // Frame corners around a dot (Material "center focus strong"): back to the middle
 internal val CenterIcon: ImageVector by lazy {
     pathIcon(
