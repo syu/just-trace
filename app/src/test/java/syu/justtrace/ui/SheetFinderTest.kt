@@ -267,4 +267,92 @@ class SheetFinderTest {
         val corners = listOf(Offset(12.8f, 46.7f), Offset(140.1f, 28.2f), Offset(136.5f, 232.5f), Offset(9.5f, 218.8f))
         assertCorners(corners, searchCameraFrame("sheet-with-rounded-corners.png"), 1.5f)
     }
+
+    @Test
+    fun findsASheetNearTheEdgesLitFromTheSide() {
+        // A Galaxy Tab S6 Lite's camera frame: a sheet that leaves little of the desk in view, lit from
+        // the left, so that the desk is as bright there as the paper on the right
+        val corners = listOf(Offset(5.8f, 65.8f), Offset(186.3f, 66.7f), Offset(187.4f, 246.2f), Offset(5.2f, 248.2f))
+        assertCorners(corners, searchCameraFrame("sheet-near-the-edges-lit-from-the-side.png"), 1.5f)
+    }
+
+    @Test
+    fun aHardShadowAcrossTheSheetDoesntSplitIt() {
+        // White paper on a wooden desk, both a third as bright on the right: paper is as dark there
+        // as the desk is on the left
+        val random = Random(1)
+        val argb = IntArray(240 * 320) { i ->
+            val middle = Offset(i % 240 + 0.5f, i / 240 + 0.5f)
+            val light = if (middle.x + middle.y / 10 > 150) 0.33f else 1f
+            val rgb = if (inside(middle, sheet)) Triple(145, 154, 161) else Triple(73, 56, 40)
+            val noise = random.nextInt(-3, 4)
+            val (red, green, blue) = rgb.toList().map { (it * light).toInt() + noise }
+            (0xFF shl 24) or (red shl 16) or (green shl 8) or blue
+        }
+        assertCorners(sheet, findSheetIn(240, 320, argb), 0.7f)
+    }
+
+    @Test
+    fun aSheetOnABlueMatIsTakenOverTheMat() {
+        val mat = listOf(Offset(20f, 40f), Offset(220f, 40f), Offset(220f, 280f), Offset(20f, 280f))
+        val random = Random(1)
+        val argb = IntArray(240 * 320) { i ->
+            val middle = Offset(i % 240 + 0.5f, i / 240 + 0.5f)
+            val (red, green, blue) = when {
+                inside(middle, sheet) -> Triple(205, 210, 215)
+                inside(middle, mat) -> Triple(40, 60, 90)
+                else -> Triple(73, 56, 40)
+            }
+            val noise = random.nextInt(-3, 4)
+            (0xFF shl 24) or ((red + noise) shl 16) or ((green + noise) shl 8) or (blue + noise)
+        }
+        assertCorners(sheet, findSheetIn(240, 320, argb), 0.7f)
+    }
+
+    /** What looking gives on a wooden desk in the light, where [colourAt] tells the colour of what lies on it. */
+    private fun searchOnWood(colourAt: (Offset) -> Triple<Int, Int, Int>?): SheetSearch {
+        val random = Random(1)
+        fun noisy(value: Int) = (value + random.nextInt(-3, 4)).coerceIn(0, 255)
+        val argb = IntArray(240 * 320) { i ->
+            val (red, green, blue) = colourAt(Offset(i % 240 + 0.5f, i / 240 + 0.5f)) ?: Triple(73, 56, 40)
+            (0xFF shl 24) or (noisy(red) shl 16) or (noisy(green) shl 8) or noisy(blue)
+        }
+        return findSheetIn(240, 320, argb)
+    }
+
+    private val paperColour = Triple(145, 154, 161)
+    private val blackColour = Triple(26, 26, 28)
+
+    @Test
+    fun aBlackBoardUnderTheSheetIsNotTakenForPaper() {
+        val board = listOf(Offset(56f, 60f), Offset(184f, 60f), Offset(184f, 244f), Offset(56f, 244f))
+        val found = searchOnWood { if (inside(it, sheet)) paperColour else if (inside(it, board)) blackColour else null }
+        assertCorners(sheet, found, 0.7f)
+    }
+
+    @Test
+    fun aBlackNotebookRightAboveTheSheetIsNotTakenForPaper() {
+        val notebook = listOf(Offset(60f, 30f), Offset(180f, 30f), Offset(180f, 80f), Offset(60f, 80f))
+        val found = searchOnWood { if (inside(it, sheet)) paperColour else if (inside(it, notebook)) blackColour else null }
+        assertCorners(sheet, found, 0.7f)
+    }
+
+    @Test
+    fun aBlackNotebookAloneIsNotASheet() {
+        assertEquals(SheetSearch.NoSheet, searchOnWood { if (inside(it, sheet)) blackColour else null })
+    }
+
+    @Test
+    fun aHardShadowAcrossATurnedSheetDoesntSplitIt() {
+        val turned = listOf(Offset(100f, 40f), Offset(210f, 120f), Offset(140f, 210f), Offset(30f, 130f))
+        val start = Offset(155f, 80f)
+        val along = Offset(52f, 146f) - start
+        fun shaded(point: Offset) = cross(along, point - start) * cross(along, turned[0] - start) > 0
+        fun dim(colour: Triple<Int, Int, Int>) = Triple(colour.first / 3, colour.second / 3, colour.third / 3)
+        val found = searchOnWood {
+            val colour = if (inside(it, turned)) paperColour else Triple(73, 56, 40)
+            if (shaded(it)) dim(colour) else colour
+        }
+        assertCorners(turned, found, 1f)
+    }
 }

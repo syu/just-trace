@@ -12,7 +12,8 @@ import kotlin.math.sin
  *
  * The desk is what darkness reaches from the frame's edges; everything it can't reach is paper,
  * with any lines drawn on it. Thin lines don't let the desk through, so a sheet that is partly
- * traced is still found whole. The sheet must be lighter than the desk, and wholly in view.
+ * traced is still found whole. The sheet must be lighter than the desk, or less warm in colour, and
+ * wholly in view.
  */
 
 // The sheet and the desk must differ by this much brightness on average, of 255
@@ -48,6 +49,9 @@ private const val SIDE_DISTANCE = 0.008f
 // rounded corners
 private const val SIDE_MIDDLE = 0.25f
 
+// Two ways of looking find the same corner if it is no further apart than this share of the frame
+private const val SAME_CORNER = 0.02f
+
 /** A grey picture of [width] x [height] brightness values from 0 to 255, row by row. */
 internal class GreyImage(val width: Int, val height: Int, val pixels: IntArray) {
     init {
@@ -80,14 +84,33 @@ internal sealed interface SheetSearch {
 /**
  * Looks for the sheet in a [width] x [height] frame of [argb] pixels, as [findSheet] does, first by
  * how much the pixels look like paper, then by brightness alone, which does better for paper under
- * a warm lamp on a cool desk.
+ * a warm lamp on a cool desk. Paper that is lit much more on one side, or lies partly in shadow, is
+ * found by colour, if each of its sides is still brighter than the desk beside it: black things are
+ * no warmer than paper either.
  */
 internal fun findSheetIn(width: Int, height: Int, argb: IntArray): SheetSearch {
     val brightness = grayOn(0, argb)
+    val grey = GreyImage(width, height, brightness)
     val byLikeness = findSheet(GreyImage(width, height, paperLikeness(argb, brightness)))
-    if (byLikeness is SheetSearch.Found) return byLikeness
-    val byBrightness = findSheet(GreyImage(width, height, brightness))
-    return if (byBrightness is SheetSearch.Found) byBrightness else byLikeness
+    val lit = byLikeness as? SheetSearch.Found ?: findSheet(grey) as? SheetSearch.Found
+    val byColour = (findSheet(GreyImage(width, height, blueness(argb))) as? SheetSearch.Found)
+        ?.takeIf { weakestSideStep(it.corners, grey) >= MIN_SIDE_STEP }
+    return when {
+        lit == null -> byColour ?: byLikeness
+        byColour != null && isLitPart(lit.corners, byColour.corners, maxOf(width, height)) -> byColour
+        else -> lit
+    }
+}
+
+/**
+ * Whether [part] is only the part of the [whole] sheet that a hard shadow leaves lit: smaller, but
+ * with two of the same corners. Something else that is larger, as a mat under the sheet, has none of
+ * them. The image is [scale] pixels long.
+ */
+private fun isLitPart(part: List<Offset>, whole: List<Offset>, scale: Int): Boolean {
+    // A shadow can change which corner comes first
+    val same = part.count { a -> whole.any { b -> (a - b).getDistance() < scale * SAME_CORNER } }
+    return same >= 2 && polygonArea(part) < polygonArea(whole)
 }
 
 /**
@@ -100,6 +123,18 @@ private fun paperLikeness(argb: IntArray, brightness: IntArray) = IntArray(argb.
     val blue = argb[i] and 0xFF
     val red = (argb[i] shr 16) and 0xFF
     (brightness[i] + blue - red).coerceIn(0, 255)
+}
+
+/**
+ * How blue each of the [argb] pixels is beside its red, from 0 to 255 and about 128 for grey. Shade
+ * changes this little, so paper stays well above a warm desk such as wood, however unevenly both
+ * are lit.
+ */
+private fun blueness(argb: IntArray) = IntArray(argb.size) { i ->
+    val blue = argb[i] and 0xFF
+    val red = (argb[i] shr 16) and 0xFF
+    // The darkest pixels have no colour to go by, and count as desk
+    (128 * blue / (red + 4)).coerceAtMost(255)
 }
 
 /**
@@ -151,9 +186,13 @@ private fun sheetShape(region: Region, image: GreyImage): SheetShape? {
     // The hull goes clockwise on the screen, and the corners keep its order
     val first = corners.indices.minBy { corners[it].x + corners[it].y }
     val sheet = List(4) { corners[(first + it) % 4] }
-    val sideStep = sheet.indices.minOf { sideStep(sheet[it], sheet[(it + 1) % 4], image) }
+    val sideStep = weakestSideStep(sheet, image)
     return if (sideStep >= MIN_SIDE_STEP) SheetShape(sheet, sideStep) else null
 }
+
+/** The [sideStep] of the weakest side of the sheet with these [corners], clockwise on the screen. */
+private fun weakestSideStep(corners: List<Offset>, image: GreyImage) =
+    corners.indices.minOf { sideStep(corners[it], corners[(it + 1) % 4], image) }
 
 /**
  * How much brighter [image] is on average just inside the side from [start] to [end], going
