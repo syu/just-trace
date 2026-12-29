@@ -1,15 +1,21 @@
 package syu.justtrace.ui
 
+import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.unit.toSize
 import androidx.core.graphics.scale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import syu.justtrace.R
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 // The sheet is looked for in a copy of the frame this many pixels on its long side
@@ -125,30 +131,70 @@ internal fun searchSize(width: Int, height: Int): IntSize {
     return IntSize((width * shrink).roundToInt().coerceAtLeast(1), (height * shrink).roundToInt().coerceAtLeast(1))
 }
 
+/**
+ * The part of a frame as large as the [view] that the sheet is looked for in: what the screen shows
+ * of the camera's [picture], as in [PreviewFrame], at [previewScale], or before the preview is enlarged
+ * beyond filling the screen. The black beside a picture that doesn't fill it is left out, or a sheet
+ * cut off there would seem to end there.
+ */
+internal fun searchedPart(view: IntSize, picture: Size, previewScale: Float): IntRect {
+    val whole = wholePictureIn(view.toSize(), picture)
+    val enlarged = minOf(previewScale, 1f) / wholePictureScale(view.toSize(), picture)
+    val width = minOf(view.width / enlarged, whole.width)
+    val height = minOf(view.height / enlarged, whole.height)
+    // Only whole pixels, or the edge would be partly black
+    return IntRect(
+        left = ceil((view.width - width) / 2 - ROUNDING).toInt(),
+        top = ceil((view.height - height) / 2 - ROUNDING).toInt(),
+        right = floor((view.width + width) / 2 + ROUNDING).toInt(),
+        bottom = floor((view.height + height) / 2 + ROUNDING).toInt()
+    )
+}
+
+// A pixel that is short of whole by less than this is whole, and only calculated less exactly
+private const val ROUNDING = 0.01f
+
+/**
+ * Where the screen shows [point], in pixels of the [small] copy of the [part] that is searched, from
+ * the middle of the [view].
+ */
+internal fun fromMiddleOfScreen(
+    point: Offset,
+    small: IntSize,
+    part: IntRect,
+    view: IntSize,
+    picture: Size,
+    previewScale: Float
+): Offset {
+    val inPart = Offset(point.x * part.width / small.width, point.y * part.height / small.height)
+    val fromMiddle = part.topLeft.toOffset() + inPart - view.toSize().center
+    return fromMiddle * (previewScale / wholePictureScale(view.toSize(), picture))
+}
+
 private fun lookForSheet(frame: PreviewFrame, focalShare: Float): PaperLook {
-    val view = frame.bitmap.size
-    val size = searchSize(frame.bitmap.width, frame.bitmap.height)
-    val small = frame.bitmap.scale(size.width, size.height)
+    val view = IntSize(frame.bitmap.width, frame.bitmap.height)
+    val part = searchedPart(view, frame.picture, frame.previewScale)
+    val picture = Bitmap.createBitmap(frame.bitmap, part.left, part.top, part.width, part.height)
+    val size = searchSize(part.width, part.height)
+    val small = picture.scale(size.width, size.height)
     val width = small.width
     val height = small.height
     val argb = IntArray(width * height)
     small.getPixels(argb, 0, width, 0, 0, width, height)
-    // Both are copies made for this alone, and the frame is large
-    small.recycle()
-    if (small !== frame.bitmap) frame.bitmap.recycle()
+    // All are copies made for this alone, and the frame is large. Some may be the same one.
+    listOf(small, picture, frame.bitmap).forEach { it.recycle() }
     val search = when (val result = findSheetIn(width, height, argb)) {
         is SheetSearch.Found -> result
         SheetSearch.NoSheet -> return PaperLook.Unseen(R.string.paper_not_found)
         SheetSearch.CutOff -> return PaperLook.Unseen(R.string.paper_cut_off)
         SheetSearch.NotFourSided -> return PaperLook.Unseen(R.string.paper_not_four_sided)
     }
-    // From the small copy's pixels to the view's, from its middle, as the enlarged preview shows
-    val toView = Offset(view.width / width, view.height / height)
     val corners = search.corners.map {
-        (Offset(it.x * toView.x, it.y * toView.y) - view.center) * frame.previewScale
+        fromMiddleOfScreen(it, IntSize(width, height), part, view, frame.picture, frame.previewScale)
     }
+    val viewSize = view.toSize()
     return PaperLook.Seen(
-        fillZoom = frame.zoom * zoomToFill(corners, view),
-        sheet = fitSheet(corners, focalInView(focalShare, view, frame.zoom), view)
+        fillZoom = frame.zoom * zoomToFill(corners, viewSize),
+        sheet = fitSheet(corners, focalInView(focalShare, viewSize, frame.zoom), viewSize)
     )
 }

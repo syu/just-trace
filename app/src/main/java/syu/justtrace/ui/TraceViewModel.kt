@@ -98,7 +98,7 @@ class TraceViewModel : ViewModel() {
             manualSlant = slant
         }
         step.zoom?.let {
-            zoomRatio = it.coerceIn(zoomRange)
+            chosenZoom = it
             followsZoom = place.moved != null
         }
     }
@@ -242,8 +242,11 @@ class TraceViewModel : ViewModel() {
     /** The outline level, or null while the original picture is shown. */
     var outlineLevel: Float? by mutableStateOf(null)
 
-    var zoomRatio by mutableStateOf(1f)
-        private set
+    /** The camera's zoom that is shown. */
+    val zoomRatio get() = chosenZoom.coerceIn(zoomRange)
+
+    // Kept while a window of another shape, for a while, doesn't let the camera zoom out as far
+    private var chosenZoom by mutableStateOf(1f)
 
     /**
      * Whether the zoom was set by hand or from the paper. Until then, the first picture that opens
@@ -257,7 +260,7 @@ class TraceViewModel : ViewModel() {
 
     /** Sets the camera's zoom. The picture stays where it is on the screen. */
     fun zoomByHand(zoom: Float) {
-        zoomRatio = zoom
+        chosenZoom = zoom
         followsZoom = false
         zoomChosen = true
     }
@@ -303,7 +306,7 @@ class TraceViewModel : ViewModel() {
             for (i in first + 1..undoSteps.lastIndex) undoSteps[i] = undoSteps[i].zoomedBy(change)
         }
         followsZoom = place.moved != null
-        zoomRatio = zoom
+        chosenZoom = zoom
     }
 
     var flashlight by mutableStateOf(false)
@@ -320,7 +323,10 @@ class TraceViewModel : ViewModel() {
     /** What the camera can do; known once it is open. */
     var camera by mutableStateOf(CameraAbilities())
         private set
-    val zoomRange get() = zoomSliderRange(camera.minZoom, camera.maxZoom)
+
+    /** How far the preview shrinks until all of the camera's picture shows; 1 until that is known. */
+    var wholePictureScale by mutableStateOf(1f)
+    val zoomRange get() = zoomSliderRange(camera.minZoom * wholePictureScale, camera.maxZoom)
 
     /** False when there is no camera or it can't be opened. */
     var cameraWorks by mutableStateOf(true)
@@ -377,7 +383,6 @@ class TraceViewModel : ViewModel() {
 
     fun cameraReady(abilities: CameraAbilities) {
         camera = abilities
-        zoomRatio = zoomRatio.coerceIn(zoomRange)
     }
 
     /** Opens [panel], or closes it if it is the open one. */
@@ -448,5 +453,5 @@ private const val HINT_FIT = 0.85f
 private const val MIN_ZOOM_SLIDER_MAX = 4f
 private const val MAX_ZOOM_SLIDER_MAX = 10f
 
-internal fun zoomSliderRange(cameraMin: Float, cameraMax: Float): ClosedFloatingPointRange<Float> =
-    cameraMin..maxOf(MIN_ZOOM_SLIDER_MAX, minOf(cameraMax, MAX_ZOOM_SLIDER_MAX))
+internal fun zoomSliderRange(widest: Float, cameraMax: Float): ClosedFloatingPointRange<Float> =
+    widest..maxOf(MIN_ZOOM_SLIDER_MAX, minOf(cameraMax, MAX_ZOOM_SLIDER_MAX))

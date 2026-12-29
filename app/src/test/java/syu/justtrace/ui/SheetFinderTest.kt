@@ -277,6 +277,13 @@ class SheetFinderTest {
     }
 
     @Test
+    fun findsASheetInTheCamerasWholePicture() {
+        // All of an S24's camera picture at 0.6x zoom: its sides are out of view on a full screen
+        val corners = listOf(Offset(41.7f, 46f), Offset(199.4f, 47.1f), Offset(202f, 206.7f), Offset(37.4f, 205.4f))
+        assertCorners(corners, searchCameraFrame("sheet-in-the-whole-picture.png"), 1.5f)
+    }
+
+    @Test
     fun aHardShadowAcrossTheSheetDoesntSplitIt() {
         // White paper on a wooden desk, both a third as bright on the right: paper is as dark there
         // as the desk is on the left

@@ -161,6 +161,7 @@ fun CameraScreen(model: TraceViewModel = viewModel()) {
             flashlight = model.flashlight,
             focusLocked = model.holdsFocus,
             onCameraReady = model::cameraReady,
+            onWholePictureScale = { model.wholePictureScale = it },
             onWorkingChange = { model.cameraWorks = it },
             frames = frames,
             modifier = Modifier.fillMaxSize()

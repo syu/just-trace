@@ -176,4 +176,27 @@ class ZoomToPaperTest {
         fitNew(seen(1.7f), notFound)
         assertEquals(1.7f, model.zoomRatio, 0f)
     }
+
+    @Test
+    fun theWidestViewIsTheCamerasWholePicture() = runTest {
+        model.wholePictureScale = 1440f / 2340f
+        val widest = 0.6f * 1440f / 2340f
+        assertEquals(widest, model.zoomRange.start, 0.0001f)
+        zoom(1f to cutOff, model.zoomRange.start to seen(0.51f))
+        assertEquals(0.51f, model.zoomRatio, 0f)
+        model.zoomBy(0.1f)
+        assertEquals(widest, model.zoomRatio, 0.0001f)
+    }
+
+    @Test
+    fun theZoomStaysInRangeWhileTheWindowIsAnother() {
+        model.wholePictureScale = 0.6f
+        model.zoomBy(0.1f)
+        assertEquals(0.36f, model.zoomRatio, 0.0001f)
+        // As when a phone unfolds, or shows two apps
+        model.wholePictureScale = 1f
+        assertEquals(0.6f, model.zoomRatio, 0.0001f)
+        model.wholePictureScale = 0.6f
+        assertEquals("back as it was", 0.36f, model.zoomRatio, 0.0001f)
+    }
 }
