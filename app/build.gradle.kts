@@ -18,7 +18,7 @@ android {
         minSdk = 23
         targetSdk = 36
         // Google Play wants a higher code for every upload. People see only the name.
-        versionCode = 3
+        versionCode = 4
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
