@@ -2,7 +2,7 @@
     <string name="app_name">Just Trace</string>
 
     <string name="privacy_policy">Privacy policy</string>
-    <string name="privacy_policy_address" translatable="false">https://syu.github.io/just-trace/privacy/</string>
+    <string name="privacy_policy_address" translatable="false">https://simpleyetuseful.com/just-trace/privacy/</string>
 
     <!-- Permission screen -->
     <string name="permission_welcome_title">Welcome to %1$s!</string>
